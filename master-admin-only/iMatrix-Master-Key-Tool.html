@@ -1,0 +1,19 @@
+<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>i-Matrix Master Key Tool</title>
+<style>body{font:15px/1.5 system-ui,sans-serif;max-width:640px;margin:24px auto;padding:0 14px;color:#1d2733}input,textarea,button{font:inherit;padding:8px;width:100%;box-sizing:border-box;margin:4px 0}button{width:auto;cursor:pointer;background:#2e7d32;color:#fff;border:0;border-radius:8px;padding:8px 14px}textarea{height:120px;font:12px monospace}.m{font-size:13px;color:#667386}.e{color:#b71c1c}</style></head><body>
+<h1>i-Matrix Master Key Tool</h1>
+<p class="m">Choose a long passphrase (at least 12 characters, ideally 4 or more random words). The tool turns it into a one-way fingerprint for <b>farm-config.js</b>. The passphrase itself is never stored or sent anywhere, and cannot be recovered from the file, so remember it.</p>
+<label>Master passphrase<input type="password" id="p" autocomplete="off"></label><label>Repeat passphrase<input type="password" id="q" autocomplete="off"></label>
+<div id="msg" class="m"></div><button id="go">Create farm-config.js</button>
+<p class="m">Copy everything below into a file named <b>farm-config.js</b> and upload it to <b>your own</b> deployment of the app, replacing the file of the same name. Do not put it in copies you give to farm owners.</p>
+<textarea id="out" readonly placeholder="Your farm-config.js will appear here"></textarea><button id="cp">Copy</button>
+<script>
+var $=function(i){return document.getElementById(i)};
+function b64(a){var s='';for(var i=0;i<a.length;i++)s+=String.fromCharCode(a[i]);return btoa(s)}
+$('go').onclick=function(){var p=$('p').value,m=$('msg');m.className='m e';
+ if(!(window.crypto&&crypto.subtle))return m.textContent='This browser blocks secure functions on this page. Open the tool from an https address (for example upload it to your Netlify site) and try again.';
+ if(p.length<12)return m.textContent='Use at least 12 characters.';if(p!==$('q').value)return m.textContent='The two passphrases do not match.';
+ var salt=crypto.getRandomValues(new Uint8Array(16)),it=600000;m.className='m';m.textContent='Working (this takes a second or two)\u2026';
+ crypto.subtle.importKey('raw',new TextEncoder().encode(p),'PBKDF2',false,['deriveBits']).then(function(k){return crypto.subtle.deriveBits({name:'PBKDF2',salt:salt,iterations:it,hash:'SHA-256'},k,256)}).then(function(h){
+  $('out').value='/* i-Matrix master settings - keep private */\nwindow.IMX_CONFIG = { master: { v: 1, iter: '+it+', salt: "'+b64(salt)+'", hash: "'+b64(new Uint8Array(h))+'" } };\n';m.textContent='Done. Copy the text below into farm-config.js.'})};
+$('cp').onclick=function(){var o=$('out');o.select();try{document.execCommand('copy');$('msg').textContent='Copied.'}catch(e){}};
+</script></body></html>
