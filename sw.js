@@ -1,7 +1,7 @@
 /* i-Matrix service worker. Cache-first app shell. VERSION is a content hash set at build time.
    Cross-origin requests (weather / location lookups) are never intercepted or cached. */
 'use strict';
-const VERSION = '1.5.2+84fae031';
+const VERSION = '1.5.3+d6d13c5d';
 const CACHE = 'imatrix-' + VERSION;
 const PRECACHE = [
   "./",

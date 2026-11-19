@@ -1,9 +1,21 @@
-## i-Matrix 1.5.2
+## i-Matrix 1.5.3
 
 Start with INSTALL.md, then use the in-app **Setup & Guide** (button under the app name).
 The app version is shown next to the name in the header (and under Data File > App status).
 
-### What is new in 1.5.2
+### What is new in 1.5.3
+
+**Sortable wing table (Layout Matrix > Layout Matrix Configurator).** Click a column heading in the wing details table to sort it:
+- **Wing name** and **Prefix** sort A to Z, ignoring upper/lower case. Prefixes sort naturally (W2 before W10).
+- **Rows** and **Columns** sort as numbers (3, 5, 12, not 12 before 3).
+- The first click sorts **ascending** (up arrow); click again for **descending** (down arrow). Clicking another heading starts again at ascending. The **Actions** heading does not sort.
+- Works with the keyboard (focus a heading, press Enter or Space) and by touch.
+- Wings with equal values keep their original order. The sort is **only a view**: it never changes the order of your wings in the data file, on the grid or on the map. It stays in place when you add, edit or delete a wing, and while the app is open.
+- Edit and Delete always act on the wing in that row, whatever the sort.
+
+**Same colour swatch in both add forms (Crop & Intercrop Varieties).** The colour box in "Add intercrop variety" was stretched across the whole form. It is now the same compact swatch as in "Add variety with settings".
+
+### What was new in 1.5.2
 
 **Reset this farm** (Data File panel, last card). Erases this farm from this device and restarts the app as a new, empty farm.
 1. **Back up first.** The first window lists what will be erased and shows your backup status. **Save a backup copy...** writes a complete backup file (a normal i-Matrix data file named `iMatrix-Backup-<farm>-<date>.json`) through the same file picker, Share sheet (iPhone/iPad) or download (Safari on Mac) that your data file uses. It does not link the device to that file. If your data file is already up to date the window says so and **Continue** is the main button; otherwise it warns and the main button stays on **Save a backup copy...**.
@@ -30,7 +42,7 @@ What it does and does not touch:
 - **Matrix Designer** (Layout Matrix): design one block (default 9 x 9, up to 30 x 30) with crops and intercrops, set plant spacing in feet or metres, then **fill a wing with blocks**. Extra rows/columns handle uneven edges.
 - **Layout templates** (Layout Matrix > Farm profile): **Export layout** saves your wings, block patterns, map positions and photo as a .imxlayout file. **Import** loads one into another farm or device.
 - **Farm Map** with the farm photo, wing positions, cell taps and corner editing.
-- Data format 17 (unchanged in 1.5.2; files move freely between 1.5.0, 1.5.1 and 1.5.2 devices).
+- Data format 17 (unchanged in 1.5.3; files move freely between 1.5.0, 1.5.1, 1.5.2 and 1.5.3 devices).
 
 ### What the layout tools do to your records (1.5.1)
 - **Fill a wing with blocks** and **Import a layout** always save a **restore point first** (Data File > Restore points).

@@ -546,7 +546,7 @@
     <!-- SIDEBAR PANEL (LEFT) -->
     <header class="app-header" role="banner">
         <div class="app-logo" aria-hidden="true"><svg viewBox="0 0 512 512" aria-hidden="true" focusable="false"><defs><linearGradient id="lgG" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#4caf50"/><stop offset="1" stop-color="#1b5e20"/></linearGradient></defs><rect width="512" height="512" rx="112" fill="url(#lgG)"/><path d="M256 404V248" fill="none" stroke="#fff" stroke-width="26" stroke-linecap="round"/><path d="M256 262c0-86 56-142 150-142 0 96-56 152-150 142z" fill="#fff"/><path d="M256 312c0-62-40-98-118-98 0 72 40 106 118 98z" fill="#c8e6c9"/></svg></div>
-        <div><h1 class="app-brand-title">i-Matrix</h1><p class="app-brand-subtitle">Interactive Farm asset, Crop &amp; Harvest Management</p><p class="app-brand-credit">Creator - © Pradyumna R · <span id="brandVer">v1.5.2</span></p></div>
+        <div><h1 class="app-brand-title">i-Matrix</h1><p class="app-brand-subtitle">Interactive Farm asset, Crop &amp; Harvest Management</p><p class="app-brand-credit">Creator - © Pradyumna R · <span id="brandVer">v1.5.3</span></p></div>
         <div class="app-header-spacer"></div>
         <button type="button" id="headerBackupChip" class="status-chip" hidden aria-label="Backup reminder"></button>
     </header>
@@ -2521,7 +2521,7 @@ headers.forEach(function(h,i){if(!types[i])return;h.setAttribute('data-sortable'
     var wrap=document.createElement('div');wrap.className='table-wrapper layout-table-wrap';wrap.style.marginTop='8px';
     var table=document.createElement('table');table.className='mini-table layout-table';var head=table.createTHead().insertRow();['Wing name','Prefix','Rows','Columns','Actions'].forEach(function(s){var th=document.createElement('th');th.textContent=s;head.appendChild(th);});var body=table.createTBody();
     (farmState.wings||[]).forEach(function(w){var tr=body.insertRow();tr.setAttribute('data-wing-prefix',w.prefix);tr.insertCell().textContent=w.name;tr.insertCell().textContent=w.prefix;tr.insertCell().textContent=String(w.rows);tr.insertCell().textContent=String(w.cols);var actions=tr.insertCell();actions.appendChild(makeButton('✎','Edit '+w.name,'btn-secondary',function(){beginEdit(w.prefix);}));if(farmState.wings.length>1)actions.appendChild(makeButton('🗑','Delete '+w.name,'btn-danger',function(){removeWing(w.prefix);}));});
-    wrap.appendChild(table);host.appendChild(wrap);
+    wrap.appendChild(table);host.appendChild(wrap);if(typeof window.initVarietyTable==='function')window.initVarietyTable(table,'wings',['text','text','number','number',null]);
   }
   function beginEdit(prefix){if(!requireOwnerMode('Editing a wing'))return;var wing=findWing(prefix),host=document.getElementById('wingsConfigList');if(!wing||!host)return;var row=Array.from(host.querySelectorAll('tr[data-wing-prefix]')).find(function(r){return r.getAttribute('data-wing-prefix')===prefix;});if(!row)return;row.replaceChildren();var n=makeInput('text',wing.name,'Wing name');row.insertCell().appendChild(n);row.insertCell().textContent=wing.prefix;var r=makeInput('number',wing.rows,'Rows'),c=makeInput('number',wing.cols,'Columns');row.insertCell().appendChild(r);row.insertCell().appendChild(c);var actions=row.insertCell();actions.appendChild(makeButton('✓','Save changes to '+wing.name,'btn',function(){saveEdit(prefix,n.value,r.value,c.value);}));actions.appendChild(makeButton('✕','Cancel editing '+wing.name,'btn-secondary',renderWingsConfigurator));n.focus();}
   function saveEdit(prefix,name,rows,cols){if(!requireOwnerMode('Editing a wing'))return;var wing=findWing(prefix),label=String(name||'').trim(),size=dims(rows,cols);if(!wing)return alert('This wing is no longer configured. Refresh the layout list and try again.');if(!label||label.length>99)return alert('Enter a wing name up to 40 characters.');if((farmState.wings||[]).some(function(w){return w.prefix!==prefix&&w.name.trim().toLowerCase()===label.toLowerCase();}))return alert('That wing name is already in use.');if(!size)return alert('Rows and columns must be whole numbers from 1 to 99.');var affected=Object.values(farmState.nodes||{}).filter(function(n){return n&&n.wing===prefix&&(Number(n.row)>size.rows||Number(n.col)>size.cols);}).length;function commit(){var current=findWing(prefix);if(!current)return;var before=current.name+' ('+current.rows+'x'+current.cols+')';current.name=label;current.rows=size.rows;current.cols=size.cols;renderWingsConfigurator();rebuildGrids(false);pushAuditLog('Global Layout','Wing Updated','Updated '+prefix+': '+before+' → '+label+' ('+size.rows+'x'+size.cols+'); '+affected+' existing node record(s) outside the new dimensions retained but hidden.');}
@@ -3198,7 +3198,7 @@ input[type=time]{height:36px;min-height:36px;border:1px solid var(--stroke-subtl
     return;
   }
 
-  var APP_V = '1.5.2+84fae031';
+  var APP_V = '1.5.3+d6d13c5d';
   var FILE_NAME = 'iMatrix-Data' + (window.IMX_NS || '') + '.json', FORMAT = 1, MAX_SNAPS = 10;
   var LS_AT = 'iMatrix_savedAt' + (window.IMX_NS || ''), LS_META = 'iMatrix_meta' + (window.IMX_NS || '');
   var TYPES = [{ description: 'i-Matrix data (JSON)', accept: { 'application/json': ['.json'] } }];
@@ -5006,14 +5006,14 @@ window.iMatrixFarms={unlocked:unlocked,current:curId,registry:reg};
 (function () {
   'use strict';
   var $ = function (i) { return document.getElementById(i); };
-  var APP_V = '1.5.2+84fae031';
+  var APP_V = '1.5.3+d6d13c5d';
 
   /* ---- version badge ---- */
   function badge() {
     var t = document.querySelector('.app-brand-title'), v = $('brandVer');
     if (!t || !v || $('imxVerBadge')) return;
     var s = document.createElement('span');
-    s.id = 'imxVerBadge'; s.className = 'imx-ver'; s.textContent = (v.textContent || '').trim() || 'v1.5.2';
+    s.id = 'imxVerBadge'; s.className = 'imx-ver'; s.textContent = (v.textContent || '').trim() || 'v1.5.3';
     s.title = 'i-Matrix version ' + APP_V;
     t.appendChild(s);
   }
@@ -5331,12 +5331,28 @@ window.iMatrixFarms={unlocked:unlocked,current:curId,registry:reg};
 })();
 
 </script>
+<style id="v153-css">
+/* ===== 1.5.3 ===== */
+
+/* ---- Layout Matrix Configurator: clickable, sortable column headings (same look as the crop / intercrop tables) ---- */
+.layout-matrix-manager .layout-table th[data-sortable]{cursor:pointer;user-select:none;white-space:nowrap}
+.layout-matrix-manager .layout-table th[data-sortable]:hover{text-decoration:underline}
+.layout-matrix-manager .layout-table th[data-sortable]:focus-visible{outline:2px solid var(--focus-color,#2e7d32);outline-offset:-2px}
+.layout-matrix-manager .layout-table th[data-sortable][aria-sort="ascending"]::after{content:" \25B2"}
+.layout-matrix-manager .layout-table th[data-sortable][aria-sort="descending"]::after{content:" \25BC"}
+
+/* ---- Colour swatch: the intercrop add form now uses the same compact swatch as the crop add form ----
+   (before, "width:100%" on every intercrop input stretched the swatch across the whole column) */
+.crop-variety-add-grid input[type=color],
+.intercrop-variety-add input[type=color]{width:50px;min-width:50px;max-width:50px;height:36px;min-height:36px;box-sizing:border-box;padding:3px;justify-self:start}
+
+</style>
 <script id="app-pwa-js">
 /* i-Matrix PWA layer: service worker registration, install prompt, update flow, offline + storage status */
 (function(){
   'use strict';
   var $=function(id){return document.getElementById(id);};
-  var SW_URL='./sw.js', APP_VERSION='1.5.2+84fae031';
+  var SW_URL='./sw.js', APP_VERSION='1.5.3+d6d13c5d';
   var secure=(location.protocol==='https:')||/^(localhost|127\.0\.0\.1|\[::1\])$/.test(location.hostname);
   var standalone=function(){return (window.matchMedia&&matchMedia('(display-mode: standalone)').matches)||window.navigator.standalone===true;};
   var ua=navigator.userAgent||'';
