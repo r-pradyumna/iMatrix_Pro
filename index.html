@@ -3,6 +3,7 @@
 <head><meta name="ms-sp-authoring-source" content="agent">
 <script>(function(){var ns='';try{var r=JSON.parse(localStorage.getItem('imxFarms')||'null');if(r&&typeof r.active==='string'&&r.active!=='f1'&&/^f[a-z0-9]{3,12}$/.test(r.active)&&Array.isArray(r.farms)&&r.farms.some(function(f){return f&&f.id===r.active}))ns='-'+r.active}catch(e){}window.IMX_NS=ns;})();</script>
 <script src="farm-config.js"></script>
+  <script>window.IMX_CONFIG=window.IMX_CONFIG||{master:null};</script>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
     <title>i-Matrix | Farm Asset, Crop &amp; Harvest Management</title>
@@ -539,13 +540,13 @@
 </style>
 </head>
 <body>
-    <div id="appNotice" role="status" aria-live="polite" style="display:none;position:fixed;top:12px;left:50%;transform:translateX(-50%);z-index:3000;max-width:90%;padding:10px 16px;background:#263238;color:white;border-radius:6px;font-size: var(--font-base);align-items:center;gap:12px;"><span id="appNoticeText"></span><button type="button" onclick="dismissNotice()" aria-label="Dismiss message" style="background:transparent;color:white;border:1px solid white;border-radius:4px;padding:2px 8px;cursor:pointer;">Dismiss</button></div>
-<div id="appConfirm" role="dialog" aria-modal="true" style="display:none;position:fixed;inset:0;z-index:2999;background:rgba(0,0,0,.45);align-items:center;justify-content:center;padding:20px;box-sizing:border-box;"><div style="background:white;padding:18px;border-radius:8px;width:100%;max-width:420px;"><div id="appConfirmMessage" style="margin-bottom:14px;"></div><div class="flex-group"><button class="btn btn-danger" onclick="finishConfirmation(true)">Confirm</button><button class="btn btn-secondary" onclick="finishConfirmation(false)">Cancel</button></div></div></div>
+    <div id="appNotice" role="status" aria-live="polite" style="display:none;position:fixed;top:12px;left:50%;transform:translateX(-50%);z-index:3400;max-width:90%;padding:10px 16px;background:#263238;color:white;border-radius:6px;font-size: var(--font-base);align-items:center;gap:12px;"><span id="appNoticeText"></span><button type="button" onclick="dismissNotice()" aria-label="Dismiss message" style="background:transparent;color:white;border:1px solid white;border-radius:4px;padding:2px 8px;cursor:pointer;">Dismiss</button></div>
+<div id="appConfirm" role="dialog" aria-modal="true" style="display:none;position:fixed;inset:0;z-index:3300;background:rgba(0,0,0,.45);align-items:center;justify-content:center;padding:20px;box-sizing:border-box;"><div style="background:white;padding:18px;border-radius:8px;width:100%;max-width:420px;"><div id="appConfirmMessage" style="margin-bottom:14px;"></div><div class="flex-group"><button class="btn btn-danger" onclick="finishConfirmation(true)">Confirm</button><button class="btn btn-secondary" onclick="finishConfirmation(false)">Cancel</button></div></div></div>
 
     <!-- SIDEBAR PANEL (LEFT) -->
     <header class="app-header" role="banner">
         <div class="app-logo" aria-hidden="true"><svg viewBox="0 0 512 512" aria-hidden="true" focusable="false"><defs><linearGradient id="lgG" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#4caf50"/><stop offset="1" stop-color="#1b5e20"/></linearGradient></defs><rect width="512" height="512" rx="112" fill="url(#lgG)"/><path d="M256 404V248" fill="none" stroke="#fff" stroke-width="26" stroke-linecap="round"/><path d="M256 262c0-86 56-142 150-142 0 96-56 152-150 142z" fill="#fff"/><path d="M256 312c0-62-40-98-118-98 0 72 40 106 118 98z" fill="#c8e6c9"/></svg></div>
-        <div><h1 class="app-brand-title">i-Matrix</h1><p class="app-brand-subtitle">Interactive Farm asset, Crop &amp; Harvest Management</p><p class="app-brand-credit">Creator - © Pradyumna R · <span id="brandVer">v1.5.0</span></p></div>
+        <div><h1 class="app-brand-title">i-Matrix</h1><p class="app-brand-subtitle">Interactive Farm asset, Crop &amp; Harvest Management</p><p class="app-brand-credit">Creator - © Pradyumna R · <span id="brandVer">v1.5.1</span></p></div>
         <div class="app-header-spacer"></div>
         <button type="button" id="headerBackupChip" class="status-chip" hidden aria-label="Backup reminder"></button>
     </header>
@@ -3189,7 +3190,7 @@ input[type=time]{height:36px;min-height:36px;border:1px solid var(--stroke-subtl
     return;
   }
 
-  var APP_V = '1.5.0+14f6af5a';
+  var APP_V = '1.5.1+8f00a3b8';
   var FILE_NAME = 'iMatrix-Data' + (window.IMX_NS || '') + '.json', FORMAT = 1, MAX_SNAPS = 10;
   var LS_AT = 'iMatrix_savedAt' + (window.IMX_NS || ''), LS_META = 'iMatrix_meta' + (window.IMX_NS || '');
   var TYPES = [{ description: 'i-Matrix data (JSON)', accept: { 'application/json': ['.json'] } }];
@@ -3316,8 +3317,13 @@ input[type=time]{height:36px;min-height:36px;border:1px solid var(--stroke-subtl
         if (!meta.deviceId) meta.deviceId = uid();
         last = meta.last || null; dirty = !!meta.dirty;
         var ls = stored(), lsAt = parseInt(lsGet(LS_AT) || '0', 10) || 0;
-        if (rec && rec.json && (!ls || ls.store !== 'local' || rec.savedAt > lsAt)) {
-          if (!lsSet(STORE_KEY, rec.json)) { try { sessionStorage.setItem(STORE_KEY, rec.json); } catch (e) {} }
+        if (rec && rec.json && (!ls || ls.store !== 'local' || rec.savedAt >= lsAt)) {
+          if (!(ls && ls.store === 'local' && ls.raw === rec.json)) {
+            if (!lsSet(STORE_KEY, rec.json)) {
+              try { localStorage.removeItem(STORE_KEY); } catch (e) {}   /* never leave an older copy for the app core to read */
+              try { sessionStorage.setItem(STORE_KEY, rec.json); } catch (e) {}
+            }
+          }
           lsSet(LS_AT, String(rec.savedAt || Date.now()));
           boot.source = 'indexeddb';
         } else if (ls) {
@@ -3931,7 +3937,7 @@ input[type=time]{height:36px;min-height:36px;border:1px solid var(--stroke-subtl
     saveAs: saveAs, reload: reloadFromFile, reconnect: reconnect,
     needsAttention: function () { return !!last && (dirty || conflict || needReconnect); },
     dbStatus: dbStatus, takeSnapshot: takeSnapshot, listSnapshots: listSnapshots, restoreSnapshot: restoreSnapshot,
-    status: function () { return { mode: mode(), idb: idbOK, source: boot.source, firstRun: boot.firstRun, linked: !!last, name: last && last.name, rev: last && last.rev, dirty: dirty, conflict: conflict, needReconnect: needReconnect, autosave: !!(meta && meta.autosave), deviceName: meta && meta.deviceName, hasHandle: !!handle }; }
+    status: function () { return { mode: mode(), idb: idbOK, source: boot.source, firstRun: boot.firstRun, linked: !!last, name: last && last.name, rev: last && last.rev, dirty: dirty, conflict: conflict, needReconnect: needReconnect, autosave: !!(meta && meta.autosave), deviceName: meta && meta.deviceName, hasHandle: !!handle, booted: bootDone }; }
   };
 })();
 
@@ -4060,9 +4066,9 @@ function activeCache() {
   var c = wx.cache || (wx.cache = loadCache()), w = wcfg();
   return (c && w && wxConfigured() && Math.abs(c.lat - w.lat) < 0.0006 && Math.abs(c.lon - w.lon) < 0.0006) ? c : null;
 }
-function fetchJSON(url, ms) {
+function fetchJSON(url, ms, opt) {
   var ctl = ('AbortController' in window) ? new AbortController() : null, t = setTimeout(function () { if (ctl) ctl.abort(); }, ms || 12000);
-  return fetch(url, { signal: ctl ? ctl.signal : undefined, cache: 'no-store' }).then(function (r) {
+  return fetch(url, { signal: ctl ? ctl.signal : undefined, cache: 'no-store', referrerPolicy: (opt && opt.referrerPolicy) || undefined }).then(function (r) {
     clearTimeout(t);
     if (!r.ok) { var e = new Error('HTTP ' + r.status); e.http = r.status; throw e; }
     return r.json();
@@ -4161,7 +4167,7 @@ function wxStatusHTML() {
 }
 function wxFmtCoord(lat, lon) { lat = +lat; lon = +lon; return Math.abs(lat).toFixed(4) + '\u00B0' + (lat >= 0 ? 'N' : 'S') + ', ' + Math.abs(lon).toFixed(4) + '\u00B0' + (lon >= 0 ? 'E' : 'W'); }
 function wxIsCustom(w) { return !w.place || w.place === 'Custom location'; }
-var WX_AREA_KEY = 'imxWxArea', wxAreaTried = {};
+var WX_AREA_KEY = 'imxWxArea' + (window.IMX_NS || ''), WX_FAIL_KEY = 'imxWxAreaFail' + (window.IMX_NS || ''), wxAreaTried = {};
 function wxAreaGet(w) { try { var o = JSON.parse(localStorage.getItem(WX_AREA_KEY) || 'null'); return o && o.k === w.lat + ',' + w.lon ? String(o.a || '') : ''; } catch (e) { return ''; } }
 function wxLocLabel(w, full) {
   if (!w || !wxConfigured()) return '';
@@ -4172,14 +4178,16 @@ function wxLocLabel(w, full) {
 }
 function wxAutoArea() {   /* looks up the place name for custom coordinates once, caches it on this device */
   var w = wcfg(); if (!w || !wxConfigured() || !wxIsCustom(w) || wxAreaGet(w) || navigator.onLine === false) return;
+  if (window.IMX_CONFIG && window.IMX_CONFIG.nominatim === false) return;   /* deployer switch in farm-config.js */
   var k = w.lat + ',' + w.lon; if (wxAreaTried[k]) return; wxAreaTried[k] = 1;
-  fetchJSON('https://nominatim.openstreetmap.org/reverse?format=jsonv2&addressdetails=1&zoom=14&accept-language=en&lat=' + encodeURIComponent(w.lat) + '&lon=' + encodeURIComponent(w.lon), 9000).then(function (j) {
+  try { var ft = JSON.parse(localStorage.getItem(WX_FAIL_KEY) || 'null'); if (ft && ft.k === k && Date.now() - ft.t < 86400000) return; } catch (e) {}   /* a failed lookup is retried at most once a day */
+  fetchJSON('https://nominatim.openstreetmap.org/reverse?format=jsonv2&addressdetails=1&zoom=14&accept-language=en&lat=' + encodeURIComponent(w.lat) + '&lon=' + encodeURIComponent(w.lon), 9000, { referrerPolicy: 'origin' }).then(function (j) {
     var a = (j && j.address) || {}, seen = {}, parts = [a.hamlet || a.village || a.suburb || a.town || a.city, a.county || a.state_district, a.state, a.country].filter(function (x) { if (!x || seen[x]) return false; seen[x] = 1; return true; });
     var txt = parts.join(', ') || (j && j.display_name ? String(j.display_name).split(',').slice(0, 3).join(',').trim() : '');
     if (!txt) return;
     try { localStorage.setItem(WX_AREA_KEY, JSON.stringify({ k: k, a: txt })); } catch (e) {}
     wxRender(); wxPanelRender();
-  }).catch(function () {});
+  }).catch(function () { try { localStorage.setItem(WX_FAIL_KEY, JSON.stringify({ k: k, t: Date.now() })); } catch (e) {} });
 }
 window.addEventListener('online', function () { wxAreaTried = {}; try { wxAutoArea(); } catch (e) {} });
 function wxRender() {
@@ -4219,7 +4227,7 @@ function wxRender() {
       '<div class="wx-w">' + (d.gust !== null ? 'Gust ' + Math.round(d.gust) : '\u00A0') + '</div>' +
       (info.types.length ? '<div class="wx-flag ' + info.level + '">' + esc(info.types[0]) + '</div>' : '') + '</div>';
   }).join('') + '</div>';
-  h += '<div class="wx-foot">Weather data by Open-Meteo.com. Warnings are computed in this app from your thresholds and are not official advisories.</div>';
+  h += '<div class="wx-foot">Weather data by Open-Meteo.com.' + (wxIsCustom(w) && wxAreaGet(w) ? ' Place names \u00A9 OpenStreetMap contributors.' : '') + ' Warnings are computed in this app from your thresholds and are not official advisories.</div>';
   body.innerHTML = h;
   if (badge) badge.hidden = !warns.length;
 }
@@ -4558,20 +4566,23 @@ window.onload = function () {
 (function(){'use strict';
 var SCHEMA=17,NSV='http://www.w3.org/2000/svg',$=function(i){return document.getElementById(i)};
 var isO=function(v){return !!v&&typeof v==='object'&&!Array.isArray(v)},fin=function(n){return typeof n==='number'&&isFinite(n)};
-/* ---- schema 16: farm profile, wing geometry, crop-price fix ---- */
+var IMG_RE=/^data:image\/jpeg;base64,[A-Za-z0-9+\/]+={0,2}$/;
+function okImg(s){return typeof s==='string'&&s.length>40&&s.length<4e6&&IMG_RE.test(s)}
+function safeId(s){return String(s).replace(/[^A-Za-z0-9_-]/g,'_').slice(0,40)||'t'}
+/* ---- schema 16-17: farm profile, wing geometry, crop-price fix ---- */
 function normGeo(g){if(!isO(g)||!Array.isArray(g.q)||g.q.length!==4)return null;var q=g.q.map(function(p){return Array.isArray(p)&&fin(+p[0])&&fin(+p[1])?[+p[0],+p[1]]:null});if(q.indexOf(null)>=0)return null;return{q:q,tr:+!!g.tr,fr:+!!g.fr,fc:+!!g.fc}}
 function normUnits(u){u=isO(u)?u:{};var sp=+u.spacing;return{spacing:sp>0&&sp<1000?sp:4,unit:u.unit==='m'?'m':'ft'}}
-function normTpls(a){return(Array.isArray(a)?a:[]).map(function(t){if(!isO(t)||typeof t.id!=='string')return null;var r=Math.max(1,Math.min(30,Math.round(+t.rows)||0)),c=Math.max(1,Math.min(30,Math.round(+t.cols)||0));if(!+t.rows||!+t.cols)return null;var cells=[];for(var k=0;k<r*c;k++){var x=Array.isArray(t.cells)?t.cells[k]:null;cells.push({c:x&&typeof x.c==='string'?x.c.slice(0,60):'',i:x&&Array.isArray(x.i)?x.i.filter(function(v){return typeof v==='string'}).map(function(v){return v.slice(0,60)}).slice(0,5):[]})}return{id:t.id.slice(0,40),name:String(t.name||'Block').slice(0,40),rows:r,cols:c,cells:cells}}).filter(Boolean).slice(0,20)}
+function normTpls(a){return(Array.isArray(a)?a:[]).map(function(t){if(!isO(t)||typeof t.id!=='string')return null;var r=Math.max(1,Math.min(30,Math.round(+t.rows)||0)),c=Math.max(1,Math.min(30,Math.round(+t.cols)||0));if(!+t.rows||!+t.cols)return null;var cells=[];for(var k=0;k<r*c;k++){var x=Array.isArray(t.cells)?t.cells[k]:null;cells.push({c:x&&typeof x.c==='string'?x.c.slice(0,60):'',i:x&&Array.isArray(x.i)?x.i.filter(function(v){return typeof v==='string'}).map(function(v){return v.slice(0,60)}).slice(0,5):[]})}return{id:safeId(t.id),name:String(t.name||'Block').slice(0,40),rows:r,cols:c,cells:cells}}).filter(Boolean).slice(0,20).map(function(t,i,arr){var id=t.id,k=1;while(arr.slice(0,i).some(function(x){return x.id===t.id}))t.id=id.slice(0,36)+'_'+(k++);return t})}
 function normSetup(s){s=isO(s)?s:{};var a=isO(s.ack)?s.ack:{};return{done:!!s.done,ack:{units:!!a.units,crops:!!a.crops,irr:!!a.irr,layout:!!a.layout}}}
 var pm=window.migrateState;window.migrateState=function(s){s=pm.apply(this,arguments);s.schemaVersion=SCHEMA;
- var f=isO(s.farm)?s.farm:{},m=isO(f.map)?f.map:{},img=typeof m.image==='string'&&/^data:image\/jpeg;base64,/.test(m.image)?m.image:'';
+ var f=isO(s.farm)?s.farm:{},m=isO(f.map)?f.map:{},img=okImg(m.image)?m.image:'';
  s.farm={units:normUnits(f.units),templates:normTpls(f.templates),setup:normSetup(f.setup),name:String(f.name||'').slice(0,60),blockSize:Math.max(0,Math.min(99,Math.round(+f.blockSize>=0?+f.blockSize:9))),map:{image:img,w:img?(+m.w||0):0,h:img?(+m.h||0):0,credit:img?String(m.credit||'').slice(0,80):''}};
- (s.wings||[]).forEach(function(w){var g=normGeo(w.geo);if(g)w.geo=g;else delete w.geo;if(typeof w.tpl!=='string'||!s.farm.templates.some(function(t){return t.id===w.tpl}))delete w.tpl});
+ (s.wings||[]).forEach(function(w){var g=normGeo(w.geo);if(g)w.geo=g;else delete w.geo;if(typeof w.tpl==='string')w.tpl=safeId(w.tpl);if(typeof w.tpl!=='string'||!s.farm.templates.some(function(t){return t.id===w.tpl}))delete w.tpl});
  ['cropPrice','cropWeights','cropColors','cropDefaultCounts'].forEach(function(k){if(isO(s[k])&&Array.isArray(s.cropVarieties))Object.keys(s[k]).forEach(function(c){if(s.cropVarieties.indexOf(c)<0)delete s[k][c]})});
  return s};
 function cleanCrops(s){if(isO(s)&&Array.isArray(s.cropVarieties))['cropPrice','cropWeights','cropColors','cropDefaultCounts'].forEach(function(k){if(isO(s[k]))Object.keys(s[k]).forEach(function(c){if(s.cropVarieties.indexOf(c)<0)delete s[k][c]})})}
-var pv=window.validateState;window.validateState=function(p){cleanCrops(p);var e=pv.apply(this,arguments);if(!isO(p))return e;
- if(p.farm!=null){if(!isO(p.farm))e.push('Farm profile must be an object.');else{if(p.farm.name!=null&&typeof p.farm.name!=='string')e.push('Farm name must be text.');var im=p.farm.map&&p.farm.map.image;if(im&&(typeof im!=='string'||!/^data:image\/jpeg;base64,/.test(im)||im.length>4e6))e.push('Farm map photo is invalid or too large.')}}
+var pv=window.validateState;window.validateState=function(p){var q=p;if(isO(p)){q=JSON.parse(JSON.stringify(p));cleanCrops(q)}var e=pv.call(this,q);if(!isO(p))return e;
+ if(p.farm!=null){if(!isO(p.farm))e.push('Farm profile must be an object.');else{if(p.farm.name!=null&&typeof p.farm.name!=='string')e.push('Farm name must be text.');var im=p.farm.map&&p.farm.map.image;if(im&&!okImg(im))e.push('Farm map photo is invalid or too large.')}}
  if(p.farm&&p.farm.templates!=null&&!Array.isArray(p.farm.templates))e.push('Block templates must be a list.');
  (Array.isArray(p.wings)?p.wings:[]).forEach(function(w,i){if(w&&w.geo!=null&&!normGeo(w.geo))e.push('Wing '+(i+1)+' has invalid map geometry.')});return e};
 /* ---- helpers ---- */
@@ -4596,21 +4607,21 @@ function render(){if(!M.el||M.el.style.display==='none')return;var em=M.el.query
  placed().forEach(function(w){cellsOf(w).forEach(function(c){var col=colorOf(farmState.nodes[c.id]);(g[col]=g[col]||[]).push(pd(c.q));if(sid.has(c.id))sp.push(pd(c.q))});
   var tp=(F().templates||[]).filter(function(t){return t.id===w.tpl})[0],br=tp?tp.rows:F().blockSize,bc=tp?tp.cols:F().blockSize;if(br>0&&bc>0){for(var i=br;i<w.rows;i+=br)bl+='M'+P(w,i/w.rows,0).join(' ')+'L'+P(w,i/w.rows,1).join(' ');for(var j=bc;j<w.cols;j+=bc)bl+='M'+P(w,0,j/w.cols).join(' ')+'L'+P(w,1,j/w.cols).join(' ')}});
  var s=sc(),h='';
- if(m.image)h+='<image href="'+m.image+'" width="'+d[0]+'" height="'+d[1]+'"/>';
+ var _noPhotoInMarkup=1;
  Object.keys(g).forEach(function(c){h+='<path fill="'+c+'" fill-opacity=".62" stroke="#fff" stroke-opacity=".5" stroke-width=".6" vector-effect="non-scaling-stroke" d="'+g[c].join('')+'"/>'});
  if(bl)h+='<path d="'+bl+'" fill="none" stroke="#fff" stroke-width="2" vector-effect="non-scaling-stroke"/>';
  if(sp.length)h+='<path d="'+sp.join('')+'" fill="rgba(255,255,255,.35)" stroke="#ffeb3b" stroke-width="2.5" vector-effect="non-scaling-stroke"/>';
  var T=function(x,y,t,z){return'<text x="'+x+'" y="'+y+'" text-anchor="middle" font-size="'+z*s+'" fill="#fff" stroke="#000" stroke-width="'+3*s+'" paint-order="stroke" font-weight="600" style="pointer-events:none">'+esc(t)+'</text>'};
  placed().forEach(function(w){var on=M.sel===w.prefix,q=w.geo.q,cx=(q[0][0]+q[1][0]+q[2][0]+q[3][0])/4,cy=(q[0][1]+q[1][1]+q[2][1]+q[3][1])/4;
   h+='<polygon points="'+q.map(function(p){return p.join(',')}).join(' ')+'" fill="none" stroke="'+(on?'#ffeb3b':'#ff3b30')+'" stroke-width="'+(on?3.5:1.4)+'" vector-effect="non-scaling-stroke" style="pointer-events:none"/>';
-  if(!/^B\d$/.test(w.prefix)||on||this.vbw<700)h+=T(cx,cy,w.name.replace(/\s*\(.*\)/,''),13)}.bind({vbw:M.vb.w}));
+  if(on||placed().length<=18||this.vbw<700)h+=T(cx,cy,w.name.replace(/\s*\(.*\)/,''),13)}.bind({vbw:M.vb.w}));
  var cw=farmState.wings.filter(function(w){return w.prefix===M.sel&&w.geo})[0];
  if(cw&&M.edit){cw.geo.q.forEach(function(p,k){h+='<circle class="fmh" data-k="'+k+'" cx="'+p[0]+'" cy="'+p[1]+'" r="'+10*s+'" fill="#ffeb3b" stroke="#000" stroke-width="'+1.5*s+'"/>'});
   var q2=cw.geo.q,mx=(q2[0][0]+q2[1][0]+q2[2][0]+q2[3][0])/4,my=(q2[0][1]+q2[1][1]+q2[2][1]+q2[3][1])/4;h+='<circle class="fmh" data-k="m" cx="'+mx+'" cy="'+my+'" r="'+12*s+'" fill="#fff" stroke="#000" stroke-width="'+1.5*s+'"/>';
   var gl=[['R1\u00B7C1',0,0],['R1\u00B7Cn',0,1],['Rn\u00B7Cn',1,1],['Rn\u00B7C1',1,0]];gl.forEach(function(x){var e=P(cw,x[1],x[2]);h+=T(e[0],e[1]-16*s,x[0],11)})}
  if(m.image&&m.credit)h+='<text x="'+(M.vb.x+M.vb.w-6*s)+'" y="'+(M.vb.y+M.vb.w*d[1]/d[0]-6*s)+'" text-anchor="end" font-size="'+10*s+'" fill="#fff" fill-opacity=".85" style="pointer-events:none">'+esc(m.credit)+'</text>';
  h+='<text x="'+(M.vb.x+8*s)+'" y="'+(M.vb.y+22*s)+'" font-size="'+15*s+'" fill="#fff" stroke="#000" stroke-width="'+3*s+'" paint-order="stroke" font-weight="700" style="pointer-events:none">'+esc(F().name||'Farm map')+'  \u2191N</text>';
- M.svg.innerHTML=h;legend()}
+ M.svg.innerHTML=h;if(m.image){if(M.imgSrc!==m.image){M.imgSrc=m.image;M.imgOk=okImg(m.image)}if(M.imgOk){var im=document.createElementNS(NSV,'image');im.setAttribute('href',m.image);im.setAttribute('width',String(+d[0]||1600));im.setAttribute('height',String(+d[1]||1200));M.svg.insertBefore(im,M.svg.firstChild)}}legend()}
 function vbSet(){var d=dims();M.svg.setAttribute('viewBox',M.vb.x+' '+M.vb.y+' '+M.vb.w+' '+M.vb.w*d[1]/d[0])}
 function sc(){var m=M.svg.getScreenCTM();return m?1/m.a:1.5}
 function toSvg(x,y){var m=M.svg.getScreenCTM().inverse();return{x:m.a*x+m.c*y+m.e,y:m.b*x+m.d*y+m.f}}
@@ -4623,16 +4634,16 @@ function pick(p){var ws=placed().reverse();for(var a=0;a<ws.length;a++){var w=ws
 function ctl(){var w=farmState.wings.filter(function(x){return x.prefix===M.sel})[0],s=M.el.querySelector('.fm-sel');
  s.innerHTML=farmState.wings.map(function(x){return'<option value="'+esc(x.prefix)+'"'+(x.prefix===M.sel?' selected':'')+'>'+esc(x.name)+(x.geo?'':' (not placed)')+'</option>'}).join('');
  var o=M.el.querySelector('.fm-ori');o.style.display=M.edit&&w?'':'none';if(w){var g=w.geo||{};['tr','fr','fc'].forEach(function(k){o.querySelector('[data-o="'+k+'"]').checked=!!g[k]});o.querySelector('.fm-place').style.display=w.geo?'none':''}
- M.el.querySelector('.fm-edit').classList.toggle('active',M.edit)}
+ M.el.querySelector('.fm-edit').classList.toggle('active',M.edit);M.el.classList.toggle('fm-edit-on',!!M.edit)}
 function auditL(a,d){try{pushAuditLog('Farm Map',a,d)}catch(e){}}
 function changed(){saveToCache();render()}
 function build(){var card=document.querySelector('.matrix-card');if(!card||M.el)return;
  var seg=document.createElement('div');seg.className='mode-seg';seg.id='viewSeg';seg.style.margin='6px 0';seg.innerHTML='<button type="button" data-v="grid" aria-pressed="true">Grid</button><button type="button" data-v="map" aria-pressed="false">Farm Map</button>';
  var h=card.querySelector('.section-title');h.parentNode.insertBefore(seg,h.nextSibling);
  var el=document.createElement('div');el.id='farmMapView';el.style.display='none';
- el.innerHTML='<style>#farmMapView .fm-bar{display:flex;flex-wrap:wrap;gap:6px 10px;align-items:center;margin:6px 0;font-size:var(--font-base,14px)}#farmMapView .fm-bar label{display:flex;gap:4px;align-items:center}#farmMapView .fm-leg{display:flex;flex-wrap:wrap;gap:4px 12px;font-size:12px;margin:4px 0}#farmMapView .fm-leg i{display:inline-block;width:11px;height:11px;border-radius:3px;margin-right:4px;vertical-align:-1px}#farmMapView .fm-box{position:relative;background:#263238;border-radius:8px;overflow:hidden;height:min(70vh,760px);min-height:320px}#farmMapView svg{width:100%;height:100%;display:block;touch-action:none;cursor:grab}#farmMapView .fm-z{position:absolute;right:8px;top:8px;display:flex;flex-direction:column;gap:6px}#farmMapView .fm-z button{width:36px;height:36px;font-size:18px;border:1px solid #ccc;border-radius:8px;background:#fff;cursor:pointer}#farmMapView .fmh{cursor:move}#farmMapView .active{outline:3px solid #ffeb3b}#farmMapView .fm-msg{font-size:12.5px;color:#666;margin:4px 0}</style>'+
+ el.innerHTML='<style>#farmMapView .fm-bar{display:flex;flex-wrap:wrap;gap:6px 10px;align-items:center;margin:6px 0;font-size:var(--font-base,14px)}#farmMapView .fm-bar label{display:flex;gap:4px;align-items:center}#farmMapView .fm-leg{display:flex;flex-wrap:wrap;gap:4px 12px;font-size:12px;margin:4px 0}#farmMapView .fm-leg i{display:inline-block;width:11px;height:11px;border-radius:3px;margin-right:4px;vertical-align:-1px}#farmMapView .fm-box{position:relative;background:#263238;border-radius:8px;overflow:hidden;height:min(64vh,760px);min-height:320px}#farmMapView svg{width:100%;height:100%;display:block;touch-action:pan-x pan-y;cursor:grab}#farmMapView.fm-edit-on svg,#farmMapView.fm-hand svg{touch-action:none}#farmMapView .fm-z button.on{background:#ffeb3b}#farmMapView .fm-hint{position:absolute;left:50%;bottom:10px;transform:translateX(-50%);background:rgba(0,0,0,.72);color:#fff;padding:6px 12px;border-radius:14px;font-size:12px;pointer-events:none;opacity:0;transition:opacity .2s;white-space:nowrap}#farmMapView .fm-hint.show{opacity:1}#farmMapView .fm-z{position:absolute;right:8px;top:8px;display:flex;flex-direction:column;gap:6px}#farmMapView .fm-z button{width:36px;height:36px;font-size:18px;border:1px solid #ccc;border-radius:8px;background:#fff;cursor:pointer}#farmMapView .fmh{cursor:move}#farmMapView .active{outline:3px solid #ffeb3b}#farmMapView .fm-msg{font-size:12.5px;color:#666;margin:4px 0}</style>'+
  '<div class="fm-bar"><label>Color by <select class="fm-mode"><option value="crop">Crop</option><option value="health">Health</option><option value="fu">Follow-up due</option></select></label><button type="button" class="btn btn-secondary fm-edit" style="width:auto">\u270F\uFE0F Edit layout</button><label>Wing <select class="fm-sel"></select></label><span class="fm-ori" style="display:none"><label><input type="checkbox" data-o="tr">Swap rows\u2194columns</label> <label><input type="checkbox" data-o="fr">Reverse rows</label> <label><input type="checkbox" data-o="fc">Reverse columns</label> <button type="button" class="btn fm-place" style="width:auto">Place on map</button></span></div>'+
- '<div class="fm-leg"></div><div class="fm-box"><svg preserveAspectRatio="xMidYMid meet"></svg><div class="fm-empty" style="display:none;position:absolute;inset:0;align-items:center;justify-content:center;text-align:center;padding:20px;color:#fff;background:rgba(0,0,0,.4)"><div style="max-width:430px"><b style="font-size:16px">The farm map is not set up yet</b><p style="font-size:13px">Upload your farm photo (Layout Matrix → Farm profile) and place each wing, or import a layout template.</p><button type="button" class="btn fm-imp" style="width:auto">Import a layout template\u2026</button></div></div><div class="fm-z"><button type="button" data-z="1.4">+</button><button type="button" data-z="0.71">\u2212</button><button type="button" data-z="0">\u2302</button></div></div><div class="fm-msg"></div>';
+ '<div class="fm-leg"></div><div class="fm-box"><svg preserveAspectRatio="xMidYMid meet"></svg><div class="fm-empty" style="display:none;position:absolute;inset:0;align-items:center;justify-content:center;text-align:center;padding:20px;color:#fff;background:rgba(0,0,0,.4)"><div style="max-width:430px"><b style="font-size:16px">The farm map is not set up yet</b><p style="font-size:13px">Upload your farm photo (Layout Matrix → Farm profile) and place each wing, or import a layout template.</p><button type="button" class="btn fm-imp" style="width:auto">Import a layout template\u2026</button></div></div><div class="fm-z"><button type="button" data-z="1.4">+</button><button type="button" data-z="0.71">\u2212</button><button type="button" data-z="0">\u2302</button><button type="button" data-hand title="Drag the map with one finger" aria-label="Drag the map with one finger" aria-pressed="false">\u2725</button></div><div class="fm-hint">Hold Ctrl (or \u2318) and scroll to zoom</div></div><div class="fm-msg"></div>';
  var gc0=$('wingsGridContainer');gc0.parentNode.insertBefore(el,gc0);M.el=el;M.svg=el.querySelector('svg');M.vb={x:0,y:0,w:1600};
  function setView(v,save){var gc=$('wingsGridContainer'),hide=[$('wingLayoutSelector'),$('nodeSearchBox')].map(function(x){return x&&x.closest('.flex-group')});
   seg.querySelectorAll('button').forEach(function(x){x.setAttribute('aria-pressed',String(x.getAttribute('data-v')===v))});
@@ -4647,16 +4658,18 @@ function build(){var card=document.querySelector('.matrix-card');if(!card||M.el)
  el.querySelector('.fm-ori').onchange=function(e){var w=farmState.wings.filter(function(x){return x.prefix===M.sel})[0],k=e.target.getAttribute('data-o');if(!w||!w.geo||!k)return;w.geo[k]=+e.target.checked;changed()};
  el.querySelector('.fm-place').onclick=function(){var w=farmState.wings.filter(function(x){return x.prefix===M.sel})[0];if(!w)return;var d=dims(),c={x:M.vb.x+M.vb.w/2,y:M.vb.y+M.vb.w*d[1]/d[0]/2},ww=Math.max(80,M.vb.w/5),hh=ww*.7;w.geo={q:[[c.x-ww/2,c.y-hh/2],[c.x+ww/2,c.y-hh/2],[c.x+ww/2,c.y+hh/2],[c.x-ww/2,c.y+hh/2]],tr:0,fr:0,fc:0};auditL('Wing Placed',w.name+' placed on the farm map');ctl();changed()};
  el.querySelectorAll('[data-z]').forEach(function(b){b.onclick=function(){var k=+b.getAttribute('data-z'),r=M.svg.getBoundingClientRect();k?zoomAt(r.left+r.width/2,r.top+r.height/2,1/k):fit()}});
- M.svg.addEventListener('wheel',function(e){e.preventDefault();zoomAt(e.clientX,e.clientY,e.deltaY>0?1.15:1/1.15)},{passive:false});
+  el.querySelector('[data-hand]').onclick=function(){var on=!el.classList.contains('fm-hand');el.classList.toggle('fm-hand',on);this.classList.toggle('on',on);this.setAttribute('aria-pressed',String(on))};
+ M.svg.addEventListener('wheel',function(e){if(!(e.ctrlKey||e.metaKey)){var hh=M.el.querySelector('.fm-hint');if(hh&&Date.now()-(M.hintAt||0)>6000){M.hintAt=Date.now();hh.classList.add('show');setTimeout(function(){hh.classList.remove('show')},1600)}return}e.preventDefault();zoomAt(e.clientX,e.clientY,Math.max(.5,Math.min(2,Math.exp(e.deltaY*.0025))))},{passive:false});
  M.svg.addEventListener('pointerdown',function(e){M.svg.setPointerCapture(e.pointerId);M.ptr[e.pointerId]={x:e.clientX,y:e.clientY};M.moved=0;M.last={x:e.clientX,y:e.clientY};var k=e.target.getAttribute&&e.target.getAttribute('data-k');M.drag=(M.edit&&k!==null&&k!==undefined)?{k:k}:null;var ids=Object.keys(M.ptr);if(ids.length===2){var a=M.ptr[ids[0]],b=M.ptr[ids[1]];M.pd0=Math.hypot(a.x-b.x,a.y-b.y);M.drag=null}});
  M.svg.addEventListener('pointermove',function(e){if(!M.ptr[e.pointerId])return;M.ptr[e.pointerId]={x:e.clientX,y:e.clientY};var ids=Object.keys(M.ptr);
   if(ids.length===2){var a=M.ptr[ids[0]],b=M.ptr[ids[1]],dd=Math.hypot(a.x-b.x,a.y-b.y);if(M.pd0){zoomAt((a.x+b.x)/2,(a.y+b.y)/2,M.pd0/dd);M.pd0=dd}M.moved=9;return}
   var dx=e.clientX-M.last.x,dy=e.clientY-M.last.y;M.moved+=Math.abs(dx)+Math.abs(dy);
   if(M.drag){var w=farmState.wings.filter(function(x){return x.prefix===M.sel})[0];if(!w||!w.geo)return;var p=toSvg(e.clientX,e.clientY);if(M.drag.k==='m'){var q=toSvg(M.last.x,M.last.y);w.geo.q.forEach(function(c){c[0]+=p.x-q.x;c[1]+=p.y-q.y})}else w.geo.q[+M.drag.k]=[p.x,p.y];M.last={x:e.clientX,y:e.clientY};render();return}
-  if(M.moved>5){var m=M.svg.getScreenCTM();M.vb.x-=dx/m.a;M.vb.y-=dy/m.d;M.last={x:e.clientX,y:e.clientY};vbSet();render()}});
+  if(M.moved>5&&(e.pointerType!=='touch'||M.el.classList.contains('fm-hand')||M.edit)){var m=M.svg.getScreenCTM();M.vb.x-=dx/m.a;M.vb.y-=dy/m.d;M.last={x:e.clientX,y:e.clientY};vbSet();render()}});
  M.svg.addEventListener('pointerup',function(e){var one=Object.keys(M.ptr).length===1&&M.moved<6&&!M.drag,wasDrag=!!M.drag;delete M.ptr[e.pointerId];if(Object.keys(M.ptr).length<2)M.pd0=0;M.drag=null;if(wasDrag){changed();return}if(!one)return;
   var h=pick(toSvg(e.clientX,e.clientY));if(!h){return}M.sel=h.w.prefix;ctl();if(h.id&&!M.edit){try{cellTap(h.id,e)}catch(x){console.warn(x)}setTimeout(render,60)}else render()});
- ['refreshCell','rebuildGrids'].forEach(function(n){var o=window[n];if(typeof o!=='function')return;window[n]=function(){var r=o.apply(this,arguments);clearTimeout(M.t);M.t=setTimeout(render,80);return r}});
+ M.svg.addEventListener('pointercancel',function(e){delete M.ptr[e.pointerId];if(Object.keys(M.ptr).length<2)M.pd0=0;M.drag=null});
+  ['refreshCell','rebuildGrids'].forEach(function(n){var o=window[n];if(typeof o!=='function')return;window[n]=function(){var r=o.apply(this,arguments);clearTimeout(M.t);M.t=setTimeout(render,80);return r}});
  window.addEventListener('resize',render)}
 function msg(){M.el.querySelector('.fm-msg').textContent=M.edit?'Edit: select a wing, drag the yellow corners to fit it, \u2725 moves it. Press Edit layout again to finish.':(placed().length?'Tap a cell: it behaves like the grid (Inspect / Quick health / Bulk edit). Drag to pan, scroll or pinch to zoom.':'No wings are placed yet. Add a farm photo in Layout Matrix, then Edit layout and place each wing, or apply a starter layout.')}
 function autoView(){if(!M.setView||M.userSet)return;var pv=null;try{pv=localStorage.getItem('imxView')}catch(e){}var v=pv||(placed().length?'map':'grid');if(M.view!==v)M.setView(v)}
@@ -4703,11 +4716,11 @@ function designer(){var pan=document.querySelector('.drawer-panel[data-panel="la
  var ref=$('farmProfileCard');pan.insertBefore(c,ref?ref.nextSibling:pan.firstChild);drawDesigner()}
 function drawDesigner(){var c=$('designerCard');if(!c)return;var kp=$('mfW')?{w:$('mfW').value,t:$('mfT').value,a:$('mfA').value,d:$('mfD').value,ec:$('mfEC').value,er:$('mfER').value,u:$('mfU').checked}:null;var f=F(),T=f.templates;if(!D)D=T.length?JSON.parse(JSON.stringify(T[0])):newT();var cs=crops();if(!pt.c)pt.c=cs[0]||'';var ws=farmState.wings;
  c.innerHTML='<div class="section-title">Matrix Designer (block pattern)</div><div style="font-size:12.5px;color:#666;margin-bottom:6px">Design ONE block (for example 9 \u00D7 9 plants). The app repeats it across your wings, so you never fill nodes by hand.</div>'+
- '<div class="row" style="display:flex;flex-wrap:wrap;gap:8px;align-items:end"><label>Template<br><select id="mdSel">'+T.map(function(t){return'<option value="'+t.id+'"'+(t.id===D.id?' selected':'')+'>'+esc(t.name)+'</option>'}).join('')+(T.some(function(t){return t.id===D.id})?'':'<option value="'+D.id+'" selected>'+esc(D.name)+' (unsaved)</option>')+'</select></label><button type="button" class="btn btn-secondary" id="mdNew" style="width:auto">New</button><button type="button" class="btn btn-secondary" id="mdDel" style="width:auto">Delete</button></div>'+
+ '<div class="row" style="display:flex;flex-wrap:wrap;gap:8px;align-items:end"><label>Template<br><select id="mdSel">'+T.map(function(t){return'<option value="'+esc(t.id)+'"'+(t.id===D.id?' selected':'')+'>'+esc(t.name)+'</option>'}).join('')+(T.some(function(t){return t.id===D.id})?'':'<option value="'+esc(D.id)+'" selected>'+esc(D.name)+' (unsaved)</option>')+'</select></label><button type="button" class="btn btn-secondary" id="mdNew" style="width:auto">New</button><button type="button" class="btn btn-secondary" id="mdDel" style="width:auto">Delete</button></div>'+
  '<div style="display:flex;flex-wrap:wrap;gap:8px;margin:8px 0"><label>Name<br><input type="text" id="mdName" maxlength="40" value="'+esc(D.name)+'" style="width:130px"></label><label>Rows<br><input type="number" id="mdR" min="1" max="30" value="'+D.rows+'" style="width:64px"></label><label>Columns<br><input type="number" id="mdC" min="1" max="30" value="'+D.cols+'" style="width:64px"></label><label>Spacing<br><input type="number" id="mdSp" min="0.1" step="0.1" value="'+f.units.spacing+'" style="width:70px"></label><label>Unit<br><select id="mdUn"><option value="ft"'+(f.units.unit==='ft'?' selected':'')+'>feet</option><option value="m"'+(f.units.unit==='m'?' selected':'')+'>metres</option></select></label></div><div id="mdSize" style="font-size:12.5px;color:#666">'+sizeTxt(D)+'</div>'+
  '<div style="display:flex;flex-wrap:wrap;gap:8px;margin:8px 0;align-items:end"><label>Paint crop<br><select id="mdCrop">'+opts(cs,pt.c)+'</select></label><label>+ intercrop<br><select id="mdIc">'+opts(ics(),pt.i,'none')+'</select></label><button type="button" class="btn btn-secondary" data-pre="all" style="width:auto">Fill all</button><button type="button" class="btn btn-secondary" data-pre="rows" style="width:auto">Every other row</button><button type="button" class="btn btn-secondary" data-pre="cc" style="width:auto">Corners + centre</button><button type="button" class="btn btn-secondary" data-pre="clr" style="width:auto">Clear</button></div>'+gridHtml()+
  '<button type="button" class="btn" id="mdSave" style="width:auto">Save template</button>'+
- '<hr style="margin:12px 0"><b>Fill a wing with blocks</b><div style="display:flex;flex-wrap:wrap;gap:8px;margin:8px 0;align-items:end"><label>Wing<br><select id="mfW">'+ws.map(function(w){return'<option value="'+esc(w.prefix)+'">'+esc(w.name)+'</option>'}).join('')+'</select></label><label>Template<br><select id="mfT">'+T.map(function(t){return'<option value="'+t.id+'">'+esc(t.name)+'</option>'}).join('')+'</select></label><label>Blocks across<br><input type="number" id="mfA" min="0" max="20" value="1" style="width:64px"></label><label>Blocks down<br><input type="number" id="mfD" min="0" max="20" value="1" style="width:64px"></label><label>Extra columns<br><input type="number" id="mfEC" min="0" max="30" value="0" style="width:64px"></label><label>Extra rows<br><input type="number" id="mfER" min="0" max="30" value="0" style="width:64px"></label></div><label class="chk" style="display:flex;gap:6px"><input type="checkbox" id="mfU"> Only change untouched nodes (keep records you already entered)</label><div id="mfPrev" style="font-size:12.5px;color:#666;margin:4px 0"></div><button type="button" class="btn" id="mfGo" style="width:auto">Fill wing</button><div id="mdMsg" style="font-size:12.5px;color:#666;margin-top:6px"></div>';
+ '<hr style="margin:12px 0"><b>Fill a wing with blocks</b><div style="display:flex;flex-wrap:wrap;gap:8px;margin:8px 0;align-items:end"><label>Wing<br><select id="mfW">'+ws.map(function(w){return'<option value="'+esc(w.prefix)+'">'+esc(w.name)+'</option>'}).join('')+'</select></label><label>Template<br><select id="mfT">'+T.map(function(t){return'<option value="'+esc(t.id)+'">'+esc(t.name)+'</option>'}).join('')+'</select></label><label>Blocks across<br><input type="number" id="mfA" min="0" max="20" value="1" style="width:64px"></label><label>Blocks down<br><input type="number" id="mfD" min="0" max="20" value="1" style="width:64px"></label><label>Extra columns<br><input type="number" id="mfEC" min="0" max="30" value="0" style="width:64px"></label><label>Extra rows<br><input type="number" id="mfER" min="0" max="30" value="0" style="width:64px"></label></div><label class="chk" style="display:flex;gap:6px"><input type="checkbox" id="mfU"> Only change untouched nodes (keep records you already entered)</label><div id="mfPrev" style="font-size:12.5px;color:#666;margin:4px 0"></div><button type="button" class="btn" id="mfGo" style="width:auto">Fill wing</button><div id="mdMsg" style="font-size:12.5px;color:#666;margin-top:6px"></div>';
  if(kp&&kp.t&&tplById(kp.t)){var set=function(id,v){var e=$(id);if(!e||v===undefined||v==='')return;if(e.tagName==='SELECT'&&!Array.prototype.some.call(e.options,function(o){return o.value===v}))return;e.value=v};set('mfW',kp.w);set('mfT',kp.t);set('mfA',kp.a);set('mfD',kp.d);set('mfEC',kp.ec);set('mfER',kp.er);$('mfU').checked=kp.u;prev()}else{prefill();prev()}}
 function prefill(){var w=farmState.wings.filter(function(x){return x.prefix===$('mfW').value})[0],t=tplById($('mfT').value);if(!w||!t)return;if(w.tpl&&tplById(w.tpl))$('mfT').value=w.tpl,t=tplById(w.tpl);$('mfA').value=Math.floor(w.cols/t.cols);$('mfD').value=Math.floor(w.rows/t.rows);$('mfEC').value=w.cols%t.cols;$('mfER').value=w.rows%t.rows}
 function dims(){var t=tplById($('mfT').value);if(!t)return null;var n=function(i){return Math.max(0,parseInt($(i).value)||0)};return{t:t,r:n('mfD')*t.rows+n('mfER'),c:n('mfA')*t.cols+n('mfEC')}}
@@ -4717,13 +4730,15 @@ function preset(p){var cell={c:pt.c,i:pt.i?[pt.i]:[]};D.cells=D.cells.map(functi
 function mkNode(w,r,c,crop){var dc=(farmState.cropDefaultCounts||{})[crop];return{id:w.prefix+'-R'+r+'-C'+c,wing:w.prefix,row:r,col:c,crop:crop,health:'Healthy',weightStrat:'average',count:dc!=null?dc:0,customWeight:0,bearing:'Bearing',plantDate:'',observed:'',treatedOn:'',followUpOn:'',harvestMonth:String(r%12),notes:'',harvestedCount:0,harvestedKg:0,harvestedMonth:'',harvestDate:''}}
 function mkIc(variety,n){var v=(farmState.intercropVarieties||[]).filter(function(x){return x.name===variety})[0];if(!v)return null;var loc=v.type==='climber'?'On host '+n.id:v.type==='underground'?'Below-ground gap near '+n.id:v.type==='crawler'?'Ground gap near '+n.id:'Gap near '+n.id;return{id:Date.now().toString(36)+Math.random().toString(36).slice(2,8),variety:variety,location:loc,hostNodeId:v.type==='climber'?n.id:'',health:'Healthy',plantDate:'',count:0,harvestMonth:'0',harvestedCount:0,harvestedKg:0,harvestDate:'',notes:''}}
 function touched(n){return !!(n.plantDate||n.treatedOn||n.followUpOn||n.notes||n.harvestedCount||n.harvestedKg||(n.intercrops&&n.intercrops.length)||n.health!=='Healthy')}
-function apply(w,t,rows,cols,only){var cs=crops(),dropped=0;Object.keys(farmState.nodes).forEach(function(id){var n=farmState.nodes[id];if(n.wing===w.prefix&&(n.row>rows||n.col>cols)){delete farmState.nodes[id];dropped++}});
- w.rows=rows;w.cols=cols;w.tpl=t.id;delete w.activeCells;var ch=0;
+function refd(){var o={};(farmState.harvestLog||[]).forEach(function(h){if(h&&h.nodeId)o[h.nodeId]=1});Object.keys(farmState.nodes).forEach(function(id){var n=farmState.nodes[id];((n&&n.intercrops)||[]).forEach(function(x){if(x&&x.hostNodeId)o[x.hostNodeId]=1})});return o}
+function apply(w,t,rows,cols,only){var cs=crops(),dropped=0,kept=0,R=refd(),maskReset=false;Object.keys(farmState.nodes).forEach(function(id){var n=farmState.nodes[id];if(n.wing===w.prefix&&(n.row>rows||n.col>cols)){if(R[id])kept++;else{delete farmState.nodes[id];dropped++}}});
+ var keepMask=Array.isArray(w.activeCells)&&Number(w.rows)===rows&&Number(w.cols)===cols;maskReset=Array.isArray(w.activeCells)&&!keepMask;w.rows=rows;w.cols=cols;w.tpl=t.id;if(!keepMask)delete w.activeCells;var ch=0;
  for(var r=1;r<=rows;r++)for(var c=1;c<=cols;c++){var cell=t.cells[((r-1)%t.rows)*t.cols+((c-1)%t.cols)]||{c:'',i:[]},id=w.prefix+'-R'+r+'-C'+c,n=farmState.nodes[id],crop=cs.indexOf(cell.c)>=0?cell.c:(n&&n.crop)||cs[0]||'';
   if(!n){n=farmState.nodes[id]=mkNode(w,r,c,crop)}else{if(only&&touched(n))continue;n.crop=crop;var dc=(farmState.cropDefaultCounts||{})[crop];if(dc!=null)n.count=dc}
   n.intercrops=cell.i.map(function(v){return mkIc(v,n)}).filter(Boolean);ch++}
  try{rebuildGrids(false)}catch(e){}try{renderWingsConfigurator()}catch(e){}try{window.iMatrixMap&&iMatrixMap.render()}catch(e){}
- audit('Wing filled',w.name+' resized to '+rows+'\u00D7'+cols+' from template "'+t.name+'" ('+ch+' nodes set, '+dropped+' removed).');saveToCache();drawDesigner();say(w.name+': '+rows+' \u00D7 '+cols+' = '+rows*cols+' nodes, '+ch+' filled from "'+t.name+'".')}
+ audit('Wing filled',w.name+' resized to '+rows+'\u00D7'+cols+' from template "'+t.name+'" ('+ch+' nodes set, '+dropped+' deleted, '+kept+' kept hidden because harvest records refer to them'+(maskReset?', landscape mask reset':'')+').');saveToCache();drawDesigner();say(w.name+': '+rows+' \u00D7 '+cols+' = '+rows*cols+' nodes, '+ch+' filled from "'+t.name+'".'+(kept?' '+kept+' older node(s) are kept hidden because harvest records refer to them.':'')+(maskReset?' The landscape mask was reset.':''))}
+function safeApply(w,t,r,c,only){var p;try{p=iMatrixData.takeSnapshot('Before filling '+w.name)}catch(e){p=null}Promise.resolve(p).then(function(rec){if(rec){apply(w,t,r,c,only);return}askConfirm('A restore point could not be saved in this browser. Save your data file first if you want a safety copy. Continue anyway?',function(){apply(w,t,r,c,only)})})}
 function onDesigner(c){
  c.addEventListener('pointerdown',function(e){var g=e.target.closest('#mdGrid [data-k]');if(!g)return;pt.on=true;paintCell(+g.getAttribute('data-k'))});
  c.addEventListener('pointermove',function(e){if(!pt.on)return;var el=document.elementFromPoint(e.clientX,e.clientY),g=el&&el.closest&&el.closest('#mdGrid [data-k]');if(g)paintCell(+g.getAttribute('data-k'))});
@@ -4734,8 +4749,8 @@ function onDesigner(c){
   else if(b.id==='mdDel'){var T=F().templates,i=T.findIndex(function(t){return t.id===D.id});if(i>=0){T.splice(i,1);farmState.wings.forEach(function(w){if(w.tpl===D.id)delete w.tpl});saveToCache()}D=T.length?JSON.parse(JSON.stringify(T[0])):newT();drawDesigner()}
   else if(b.id==='mdSave'){if(!requireOwnerMode('Saving a block template'))return;var T2=F().templates,i2=T2.findIndex(function(t){return t.id===D.id}),cp=JSON.parse(JSON.stringify(D));if(i2>=0)T2[i2]=cp;else T2.push(cp);audit('Template saved','Block template "'+cp.name+'" ('+cp.rows+'\u00D7'+cp.cols+') saved.');saveToCache();drawDesigner();say('Saved "'+cp.name+'". Now fill a wing below.')}
   else if(b.id==='mfGo'){if(!requireOwnerMode('Filling a wing'))return;var w=farmState.wings.filter(function(x){return x.prefix===$('mfW').value})[0],d=dims();if(!w||!d)return say('Save a template first.');if(d.r<1||d.c<1||d.r>99||d.c>99)return say('Size must be 1\u201399 rows and columns.');
-   var only=$('mfU').checked,drop=Object.keys(farmState.nodes).filter(function(id){var n=farmState.nodes[id];return n.wing===w.prefix&&(n.row>d.r||n.col>d.c)}).length;
-   askConfirm('Resize '+w.name+' to '+d.r+' \u00D7 '+d.c+' and fill it from "'+d.t.name+'"? '+(drop?drop+' node(s) outside the new size will be removed. ':'')+(only?'Nodes you already edited are kept.':'All crops in this wing will be replaced.'),function(){apply(w,d.t,d.r,d.c,only)})}});
+   var only=$('mfU').checked,R=refd(),out=Object.keys(farmState.nodes).filter(function(id){var n=farmState.nodes[id];return n.wing===w.prefix&&(n.row>d.r||n.col>d.c)}),drop=out.filter(function(id){return !R[id]}).length,keep=out.length-drop,mk=Array.isArray(w.activeCells)&&!(Number(w.rows)===d.r&&Number(w.cols)===d.c);
+   askConfirm('Resize '+w.name+' to '+d.r+' \u00D7 '+d.c+' and fill it from "'+d.t.name+'"? '+(drop?drop+' node(s) outside the new size will be deleted. ':'')+(keep?keep+' more are kept (hidden) because harvest records refer to them. ':'')+(mk?'The landscape mask of this wing will be reset. ':'')+(only?'Nodes you already edited are kept. ':'All crops in this wing will be replaced. ')+'A restore point is saved first.',function(){safeApply(w,d.t,d.r,d.c,only)})}});
  c.addEventListener('input',function(e){var i=e.target.id;
   if(i==='mdName')D.name=e.target.value.slice(0,40);
   else if(i==='mdCrop')pt.c=e.target.value;else if(i==='mdIc')pt.i=e.target.value;
@@ -4746,16 +4761,17 @@ function onDesigner(c){
 /* ---------- Layout templates (import / export) ---------- */
 var LAYOUT_V=1;
 function exportLayout(){var f=F(),m=f.map||{};return{imxLayout:LAYOUT_V,name:f.name||'Farm layout',farmName:f.name||'',created:new Date().toISOString(),units:f.units,blockSize:f.blockSize,templates:f.templates,map:{image:m.image||'',w:m.w||0,h:m.h||0,credit:m.credit||''},wings:farmState.wings.map(function(w){var o={name:w.name,prefix:w.prefix,rows:w.rows,cols:w.cols};if(w.tpl)o.tpl=w.tpl;if(w.geo)o.geo=w.geo;if(Array.isArray(w.activeCells))o.activeCells=w.activeCells;return o})}}
+function okImg2(s){return typeof s==='string'&&s.length>40&&s.length<4e6&&/^data:image\/jpeg;base64,[A-Za-z0-9+\/]+={0,2}$/.test(s)}
 function parseLayout(text){var t,er=[];try{t=JSON.parse(text)}catch(e){return{errors:['This file is not a valid layout template.']}}
  if(!t||t.imxLayout!==LAYOUT_V)return{errors:['This is not an i-Matrix layout template, or it is from a newer app.']};
  if(!Array.isArray(t.wings)||!t.wings.length||t.wings.length>60)er.push('The template must contain 1 to 60 wings.');
  else{var seen={};t.wings.forEach(function(w,i){var n='Wing '+(i+1);if(!w||typeof w.name!=='string'||!w.name.trim()||w.name.length>60)er.push(n+': invalid name.');if(!w||typeof w.prefix!=='string'||!/^[A-Za-z0-9]{1,8}$/.test(w.prefix)||seen[w.prefix])er.push(n+': invalid or repeated prefix.');else seen[w.prefix]=1;['rows','cols'].forEach(function(k){if(!w||!Number.isInteger(w[k])||w[k]<1||w[k]>99)er.push(n+': '+k+' must be 1\u201399.')})})}
- if(t.map&&t.map.image&&(typeof t.map.image!=='string'||!/^data:image\/jpeg;base64,/.test(t.map.image)||t.map.image.length>4e6))er.push('The map photo in the template is invalid or too large.');
+ if(t.map&&t.map.image&&!okImg2(t.map.image))er.push('The map photo in the template is invalid or too large.');
  return er.length?{errors:er.slice(0,5)}:{layout:t,errors:[]}}
 function applyLayout(t){var snap=JSON.parse(JSON.stringify(farmState));try{iMatrixData.takeSnapshot('Before layout import')}catch(e){}
  try{var old=farmState.wings.map(function(w){return w.prefix}),f=F();
-  Object.keys(farmState.nodes).forEach(function(id){if(old.indexOf(farmState.nodes[id].wing)>=0)delete farmState.nodes[id]});
-  if(farmState.irrigation){old.forEach(function(p){delete farmState.irrigation.schedules[p]});if(Array.isArray(farmState.irrigation.log))farmState.irrigation.log=farmState.irrigation.log.filter(function(e){return old.indexOf(e.wing)<0})}
+  var R0=refd();Object.keys(farmState.nodes).forEach(function(id){if(old.indexOf(farmState.nodes[id].wing)>=0&&!R0[id])delete farmState.nodes[id]});
+  /* irrigation schedules and the watering log are history keyed by wing code: they are kept */
   if(Array.isArray(t.templates))f.templates=t.templates;if(t.units)f.units=t.units;if(t.blockSize!=null)f.blockSize=t.blockSize;
   if(t.map&&t.map.image)f.map={image:t.map.image,w:t.map.w,h:t.map.h,credit:t.map.credit||''};
   farmState.wings=t.wings.map(function(w){var o={name:w.name.trim(),prefix:w.prefix,rows:w.rows,cols:w.cols};if(w.tpl)o.tpl=w.tpl;if(w.geo)o.geo=w.geo;if(Array.isArray(w.activeCells))o.activeCells=w.activeCells;return o});
@@ -4772,7 +4788,7 @@ function layoutUI(){var c=$('farmProfileCard');if(!c||$('fpImpFile'))return;var 
  var m=function(t){$('fpMsg').textContent=t};
  $('fpExp').onclick=function(){triggerFileDownload(JSON.stringify(exportLayout()),(F().name||'farm').replace(/[^A-Za-z0-9_-]+/g,'-')+'.imxlayout','application/json');m('Layout exported.')};
  $('fpImpFile').onchange=function(){var f=this.files[0],inp=this;if(!f||!requireOwnerMode('Importing a layout template'))return;var r=new FileReader();r.onload=function(){var p=parseLayout(r.result);inp.value='';if(p.errors.length)return m(p.errors.join(' '));var t=p.layout,n=t.wings.reduce(function(a,w){return a+w.rows*w.cols},0);
-   askConfirm('Import layout "'+(t.name||'template')+'": '+t.wings.length+' wings ('+n+' nodes)'+(t.map&&t.map.image?' with a map photo':'')+'. This REPLACES all current wings and their records. A restore point is saved first. Continue?',function(){var x=applyLayout(t);m(x.ok?'Layout imported: '+t.wings.length+' wings.':'Import failed, nothing was changed: '+x.error)})};r.readAsText(f)};
+   askConfirm('Import layout "'+(t.name||'template')+'": '+t.wings.length+' wings ('+n+' nodes)'+(t.map&&t.map.image?' with a map photo':'')+'. This REPLACES all current wings and their node records. Harvest and irrigation history is kept. A restore point is saved first. Continue?',function(){var x=applyLayout(t);m(x.ok?'Layout imported: '+t.wings.length+' wings.':'Import failed, nothing was changed (the result would not be valid: '+x.error+')')})};r.readAsText(f)};
  var b=document.querySelector('#farmMapView .fm-imp');if(b)b.onclick=function(){$('fpImpFile').click()}}
 /* ---------- Setup checklist + guide ---------- */
 function items(){var f=F(),a=f.setup.ack;return[
@@ -4792,7 +4808,7 @@ var GUIDE='<details open><summary><b>1. Install the app</b></summary><p><b>iPhon
  '<details><summary><b>4. Daily use</b></summary><p>Open <i>Interactive Grid Map</i>, choose <b>Grid</b> or <b>Farm Map</b>, then pick a mode: <b>Inspect</b> (open a node), <b>Quick health</b> (tap to cycle health) or <b>Bulk edit</b> (select many nodes). Log watering from the Irrigation card, record harvests in Harvest, and check the Weather card each morning.</p></details>'+
  '<details><summary><b>5. Back up and move data between devices</b></summary><p>Link a data file (Backup panel) and save after each work session. To use another device, open the same data file there. Always save on the old device first, and use one device at a time.</p></details>'+
  '<details><summary><b>6. Updates and problems</b></summary><p>The header shows the app version. Updates apply when you open the app online (tap <i>Reload now</i> if asked). If something looks old, close all app windows and reopen. If a screen looks empty, check that the wing has been filled (step 5).</p></details>';
-function modal(){var m=$('setupModal');if(!m){m=document.createElement('div');m.id='setupModal';m.style.cssText='position:fixed;inset:0;z-index:10000;background:rgba(0,0,0,.5);display:none;align-items:center;justify-content:center;padding:12px';m.innerHTML='<div role="dialog" aria-modal="true" aria-label="Setup and guide" style="background:#fff;color:#1d2733;border-radius:12px;max-width:720px;width:100%;max-height:92vh;overflow:auto;padding:16px"><div id="sdBody"></div></div>';document.body.appendChild(m);
+function modal(){var m=$('setupModal');if(!m){m=document.createElement('div');m.id='setupModal';m.style.cssText='position:fixed;inset:0;z-index:3050;background:rgba(0,0,0,.5);display:none;align-items:center;justify-content:center;padding:12px';m.innerHTML='<div role="dialog" aria-modal="true" aria-label="Setup and guide" style="background:#fff;color:#1d2733;border-radius:12px;max-width:720px;width:100%;max-height:92vh;overflow:auto;padding:16px"><div id="sdBody"></div></div>';document.body.appendChild(m);
  m.addEventListener('click',function(e){if(e.target===m)closeM();var b=e.target.closest('[data-sd]');if(!b)return;var a=b.getAttribute('data-sd'),k=b.getAttribute('data-k');
   if(a==='close')closeM();else if(a==='tab'){tab=k;draw()}
   else if(a==='mark'){F().setup.ack[k]=true;saveToCache();draw()}
@@ -4807,10 +4823,12 @@ function draw(){var m=modal(),f=F(),p=progress(),h='<div style="display:flex;jus
   h+='<div style="margin-top:12px;display:flex;gap:8px;flex-wrap:wrap"><button type="button" class="btn btn-secondary" data-sd="hide" style="width:auto">Don\u2019t show on start-up</button></div>'}
  $('sdBody').innerHTML=h}
 function openM(){tab='list';draw();modal().style.display='flex'}
+function looksNew(){var f=F();return !(f.templates&&f.templates.length)&&!farmState.wings.some(function(w){return w.tpl||w.geo})&&!(f.map&&f.map.image)&&!(farmState.weather&&farmState.weather.lat!=null)&&!(farmState.ledger&&farmState.ledger.length)&&!(farmState.harvestLog&&farmState.harvestLog.length)&&!(farmState.irrigation&&farmState.irrigation.log&&farmState.irrigation.log.length)}
+function autoOpen(){var n=0;(function wait(){if(F().setup.done||++n>240)return;var st=null;try{st=iMatrixData.status()}catch(e){}if(!st||!st.booted){setTimeout(wait,250);return}if(st.source!=='none')return;var c=$('appConfirm');if(document.querySelector('.df-overlay')||(c&&getComputedStyle(c).display!=='none')){setTimeout(wait,500);return}setTimeout(function(){if(!F().setup.done&&!document.querySelector('.df-overlay')&&looksNew())openM()},500)})()}
 function closeM(){var m=$('setupModal');if(m)m.style.display='none';updBtn()}
 function updBtn(){var b=$('setupBtn');if(!b)return;var p=progress();b.textContent='\u2699 Setup '+p[0]+'/'+p[1]}
 function build(){var cr=document.querySelector('.app-brand-credit');if(cr&&!$('setupBtn')){var b=document.createElement('button');b.id='setupBtn';b.type='button';b.className='btn btn-secondary';b.style.cssText='width:auto;margin-top:6px;padding:3px 10px;font-size:12px';b.onclick=openM;cr.parentNode.appendChild(b)}designer();layoutUI();var c=$('designerCard');if(c&&!c.getAttribute('data-b')){c.setAttribute('data-b','1');onDesigner(c)}updBtn()}
-function init(){try{build();setInterval(function(){updBtn()},3000);if(!F().setup.done&&!F().name)setTimeout(function(){if(!F().setup.done&&!F().name)openM()},1500)}catch(e){console.warn('Setup init',e)}}
+function init(){try{build();setInterval(function(){updBtn()},3000);autoOpen()}catch(e){console.warn('Setup init',e)}}
 if(document.readyState==='complete')setTimeout(init,300);else window.addEventListener('load',function(){setTimeout(init,300)},{once:true});
 window.iMatrixSetup={open:openM,progress:progress,state:function(){return D}};
 window.iMatrixLayout={parse:parseLayout,apply:applyLayout,exportLayout:exportLayout};
@@ -4819,11 +4837,11 @@ window.iMatrixLayout={parse:parseLayout,apply:applyLayout,exportLayout:exportLay
 
 <script id="app-v15-js">
 (function(){'use strict';
-var $=function(i){return document.getElementById(i)},RK='imxFarms',UK='imxMasterUntil',SK='imxMaster',FK='imxMasterFail',seeded=false,view='lock';
+var $=function(i){return document.getElementById(i)},RK='imxFarms',UK='imxMasterUntil',SK='imxMaster',FK='imxMasterFail',seeded=false,view='lock',MF={n:0,until:0};
 function esc(t){return String(t).replace(/[&<>"]/g,function(c){return{'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]})}
 function cfg(){var c=window.IMX_CONFIG&&window.IMX_CONFIG.master;return c&&c.v===1&&typeof c.salt==='string'&&typeof c.hash==='string'&&c.iter>=100000?c:null}
 function curId(){var n=window.IMX_NS||'';return n?n.slice(1):'f1'}
-function reg(){try{var r=JSON.parse(localStorage.getItem(RK)||'null');if(r&&typeof r.active==='string'&&Array.isArray(r.farms)&&r.farms.length)return r}catch(e){}return null}
+function reg(){try{var r=JSON.parse(localStorage.getItem(RK)||'null');if(r&&typeof r.active==='string'&&Array.isArray(r.farms)){r.farms=r.farms.filter(function(f){return f&&typeof f.id==='string'&&/^f[a-z0-9]{1,12}$/.test(f.id)&&typeof f.name==='string'}).map(function(f){return{id:f.id,name:f.name.slice(0,60)}});r.pending=(Array.isArray(r.pending)?r.pending:[]).filter(function(x){return typeof x==='string'&&/^f[a-z0-9]{1,12}$/.test(x)});if(r.farms.length)return r}}catch(e){}return null}
 function save(r){try{localStorage.setItem(RK,JSON.stringify(r))}catch(e){}}
 function fname(){return(farmState&&farmState.farm&&farmState.farm.name)||''}
 function ensure(){var r=reg()||{v:1,active:curId(),farms:[],pending:[]};if(!r.farms.some(function(f){return f.id===curId()}))r.farms.push({id:curId(),name:fname()||'Farm '+(r.farms.length+1)});if(!Array.isArray(r.pending))r.pending=[];return r}
@@ -4831,20 +4849,20 @@ function unlocked(){try{if(sessionStorage.getItem(SK)==='1')return true;return +
 function b64d(s){var b=atob(s),a=new Uint8Array(b.length);for(var i=0;i<b.length;i++)a[i]=b.charCodeAt(i);return a}
 function derive(pass,salt,iter){var s=window.crypto&&window.crypto.subtle;if(!s)return Promise.reject(new Error('nocrypto'));return s.importKey('raw',new TextEncoder().encode(pass),'PBKDF2',false,['deriveBits']).then(function(k){return s.deriveBits({name:'PBKDF2',salt:salt,iterations:iter,hash:'SHA-256'},k,256)}).then(function(b){return new Uint8Array(b)})}
 function same(a,b){if(a.length!==b.length)return false;var d=0;for(var i=0;i<a.length;i++)d|=a[i]^b[i];return d===0}
-function tryUnlock(pass,keep){var c=cfg(),f={};try{f=JSON.parse(localStorage.getItem(FK)||'{}')}catch(e){}
+function tryUnlock(pass,keep){var c=cfg(),f={};try{f=JSON.parse(localStorage.getItem(FK)||'{}')}catch(e){}f={n:Math.max(+f.n||0,MF.n),until:Math.max(+f.until||0,MF.until)};
  if(!c)return Promise.resolve({ok:false,msg:'Master access is not set up for this app.'});
  if(f.until>Date.now())return Promise.resolve({ok:false,msg:'Too many attempts. Try again in '+Math.ceil((f.until-Date.now())/1000)+' seconds.'});
- return derive(pass,b64d(c.salt),c.iter).then(function(h){if(same(h,b64d(c.hash))){try{localStorage.removeItem(FK);sessionStorage.setItem(SK,'1');if(keep)localStorage.setItem(UK,String(Date.now()+12*3600*1000))}catch(e){}return{ok:true}}
-  var n=(f.n||0)+1;try{localStorage.setItem(FK,JSON.stringify({n:n,until:n>=3?Date.now()+Math.min(300,30*Math.pow(2,n-3))*1000:0}))}catch(e){}return{ok:false,msg:'That key is not correct.'}},
+ return derive(pass,b64d(c.salt),c.iter).then(function(h){if(same(h,b64d(c.hash))){MF={n:0,until:0};try{localStorage.removeItem(FK);sessionStorage.setItem(SK,'1');if(keep)localStorage.setItem(UK,String(Date.now()+12*3600*1000))}catch(e){}return{ok:true}}
+  var n=(f.n||0)+1,u=n>=3?Date.now()+Math.min(300,30*Math.pow(2,n-3))*1000:0;MF={n:n,until:u};try{localStorage.setItem(FK,JSON.stringify(MF))}catch(e){}return{ok:false,msg:'That key is not correct.'}},
   function(){return{ok:false,msg:'Master access needs a secure (https) address. Open the app from its web address.'}})}
 /* ---- farm databases ---- */
-function keysFor(id){var ns=id==='f1'?'':'-'+id;return{db:'imatrix'+ns,ls:['SPNF_FarmState_DataV12'+ns,'iMatrix_savedAt'+ns,'iMatrix_meta'+ns,'iMatrix_wx_v1'+ns]}}
+function keysFor(id){var ns=id==='f1'?'':'-'+id;return{db:'imatrix'+ns,ls:['SPNF_FarmState_DataV12'+ns,'iMatrix_savedAt'+ns,'iMatrix_meta'+ns,'iMatrix_wx_v1'+ns,'imxWxArea'+ns,'imxWxAreaFail'+ns]}}
 function wipe(id){var k=keysFor(id);k.ls.forEach(function(x){try{localStorage.removeItem(x);sessionStorage.removeItem(x)}catch(e){}});try{indexedDB.deleteDatabase(k.db)}catch(e){}}
 function processPending(){var r=reg();if(!r||!Array.isArray(r.pending)||!r.pending.length)return;r.pending=r.pending.filter(function(id){if(id===curId())return true;wipe(id);return false});save(r)}
 function reload(){try{window.dispatchEvent(new Event('pagehide'))}catch(e){}setTimeout(window.IMX_RELOAD||function(){location.reload()},500)}
 function say(t){var m=$('fmMsg')||$('mkMsg');if(m)m.textContent=t}
 /* ---- UI ---- */
-function modal(){var m=$('farmMgrModal');if(!m){m=document.createElement('div');m.id='farmMgrModal';m.style.cssText='position:fixed;inset:0;z-index:10001;background:rgba(0,0,0,.5);display:none;align-items:center;justify-content:center;padding:12px';m.innerHTML='<div role="dialog" aria-modal="true" style="background:#fff;color:#1d2733;border-radius:12px;max-width:560px;width:100%;max-height:92vh;overflow:auto;padding:16px"><div id="fmBody"></div></div>';document.body.appendChild(m);
+function modal(){var m=$('farmMgrModal');if(!m){m=document.createElement('div');m.id='farmMgrModal';m.style.cssText='position:fixed;inset:0;z-index:3050;background:rgba(0,0,0,.5);display:none;align-items:center;justify-content:center;padding:12px';m.innerHTML='<div role="dialog" aria-modal="true" style="background:#fff;color:#1d2733;border-radius:12px;max-width:560px;width:100%;max-height:92vh;overflow:auto;padding:16px"><div id="fmBody"></div></div>';document.body.appendChild(m);
  m.addEventListener('click',onClick);m.addEventListener('change',onChange);m.addEventListener('keydown',function(e){if(e.key==='Enter'&&e.target.id==='mkPass')doUnlock();if(e.key==='Enter'&&e.target.id==='fmNew')addFarm()})}return m}
 function draw(){var b=$('fmBody');if(!b)return;
  if(view==='lock'){b.innerHTML='<h2 style="margin:0 0 8px;font-size:18px">Master access</h2><p style="font-size:13px;color:#667386;margin:0 0 10px">Enter the master key to manage several farms on this device.</p><input type="password" id="mkPass" autocomplete="off" style="width:100%;box-sizing:border-box" placeholder="Master key"><label style="display:flex;gap:6px;margin:8px 0;font-size:13px"><input type="checkbox" id="mkKeep"> Keep unlocked on this device for 12 hours</label><div id="mkMsg" style="font-size:12.5px;color:#b71c1c;min-height:18px"></div><div style="display:flex;gap:8px;margin-top:6px"><button type="button" class="btn" data-fm="unlock" style="width:auto">Unlock</button><button type="button" class="btn btn-secondary" data-fm="close" style="width:auto">Cancel</button></div>';var p=$('mkPass');p&&p.focus();return}
@@ -4876,12 +4894,102 @@ window.iMatrixFarms={unlocked:unlocked,current:curId,registry:reg};
 })();
 </script>
 
+<style id="v151-css">
+/* ===== 1.5.1: visible version badge ===== */
+.imx-ver{display:inline-block;margin-left:8px;padding:1px 8px;border-radius:999px;background:#eef3ef;color:#5f6b73;font-size:10.5px;font-weight:600;letter-spacing:.2px;vertical-align:middle;box-shadow:inset 0 0 0 1px #d6dfd8;white-space:nowrap}
+#setupModal [role=dialog]:focus,#farmMgrModal [role=dialog]:focus{outline:none}
+</style>
+<script id="app-v151-js">
+/* i-Matrix 1.5.1: small safety and usability layer.
+   - version badge in the header
+   - Escape / focus handling for the Setup and Farms dialogs, and for the confirm box
+   - no misleading "storage isn't available" alert while the app database (IndexedDB) is working */
+(function () {
+  'use strict';
+  var $ = function (i) { return document.getElementById(i); };
+  var APP_V = '1.5.1+8f00a3b8';
+
+  /* ---- version badge ---- */
+  function badge() {
+    var t = document.querySelector('.app-brand-title'), v = $('brandVer');
+    if (!t || !v || $('imxVerBadge')) return;
+    var s = document.createElement('span');
+    s.id = 'imxVerBadge'; s.className = 'imx-ver'; s.textContent = (v.textContent || '').trim() || 'v1.5.1';
+    s.title = 'i-Matrix version ' + APP_V;
+    t.appendChild(s);
+  }
+
+  /* ---- dialogs ---- */
+  function vis(m) { return !!m && getComputedStyle(m).display !== 'none'; }
+  function topModal() { var a = $('farmMgrModal'), b = $('setupModal'); return vis(a) ? a : (vis(b) ? b : null); }
+  function focusables(m) {
+    return [].slice.call(m.querySelectorAll('button,input,select,textarea,summary,a[href],[tabindex]:not([tabindex="-1"])'))
+      .filter(function (x) { return !x.disabled && x.offsetParent !== null; });
+  }
+  document.addEventListener('keydown', function (e) {
+    if (e.key !== 'Escape' && e.key !== 'Tab') return;
+    if (document.querySelector('.df-overlay')) return;               /* data-file dialogs manage their own keys */
+    var conf = $('appConfirm'), confOpen = vis(conf);
+    if (e.key === 'Escape') {
+      if (confOpen) { e.preventDefault(); e.stopPropagation(); try { finishConfirmation(false); } catch (x) {} return; }
+      var m = topModal(); if (!m) return;
+      var b = m.querySelector('[data-sd=close],[data-fm=close]');
+      if (b) { e.preventDefault(); e.stopPropagation(); b.click(); }
+      return;
+    }
+    if (confOpen) return;                                            /* Tab inside the confirm box is left alone */
+    var m2 = topModal(); if (!m2) return;
+    var f = focusables(m2); if (!f.length) return;
+    var first = f[0], last = f[f.length - 1];
+    if (!m2.contains(document.activeElement)) { e.preventDefault(); first.focus(); }
+    else if (e.shiftKey && document.activeElement === first) { e.preventDefault(); last.focus(); }
+    else if (!e.shiftKey && document.activeElement === last) { e.preventDefault(); first.focus(); }
+  }, true);
+
+  var prev = {};
+  setInterval(function () {                                           /* move focus in when a dialog opens, give it back when it closes */
+    ['setupModal', 'farmMgrModal'].forEach(function (id) {
+      var m = $(id), v = vis(m);
+      if (v && !prev[id]) {
+        prev[id] = { from: document.activeElement };
+        var d = m.querySelector('[role=dialog]');
+        if (d) { d.setAttribute('tabindex', '-1'); try { d.focus({ preventScroll: true }); } catch (x) {} }
+      } else if (!v && prev[id]) {
+        var from = prev[id].from; prev[id] = null;
+        if (from && from.focus && document.contains(from)) { try { from.focus({ preventScroll: true }); } catch (x) {} }
+      }
+    });
+  }, 200);
+
+  /* the confirm box: put the keyboard on "Cancel" (the safe choice) when it opens */
+  var ac = window.askConfirm;
+  if (typeof ac === 'function') {
+    window.askConfirm = function () {
+      var r = ac.apply(this, arguments);
+      setTimeout(function () { var b = document.querySelector('#appConfirm .btn-secondary') || document.querySelector('#appConfirm button'); if (b) { try { b.focus(); } catch (x) {} } }, 0);
+      return r;
+    };
+  }
+
+  /* ---- storage notice: only warn when the app database is NOT working ---- */
+  var nsf = window.notifyStorageFallback;
+  if (typeof nsf === 'function') {
+    window.notifyStorageFallback = function () {
+      var idb = false; try { idb = !!(window.iMatrixData && window.iMatrixData.status().idb); } catch (x) {}
+      if (idb) { try { console.info('i-Matrix: the browser-storage copy was skipped; your data is safe in the app database.'); } catch (x) {} return; }
+      return nsf.apply(this, arguments);
+    };
+  }
+
+  if (document.readyState === 'complete') setTimeout(badge, 150); else window.addEventListener('load', function () { setTimeout(badge, 150); }, { once: true });
+})();
+</script>
 <script id="app-pwa-js">
 /* i-Matrix PWA layer: service worker registration, install prompt, update flow, offline + storage status */
 (function(){
   'use strict';
   var $=function(id){return document.getElementById(id);};
-  var SW_URL='./sw.js', APP_VERSION='1.5.0+14f6af5a';
+  var SW_URL='./sw.js', APP_VERSION='1.5.1+8f00a3b8';
   var secure=(location.protocol==='https:')||/^(localhost|127\.0\.0\.1|\[::1\])$/.test(location.hostname);
   var standalone=function(){return (window.matchMedia&&matchMedia('(display-mode: standalone)').matches)||window.navigator.standalone===true;};
   var ua=navigator.userAgent||'';

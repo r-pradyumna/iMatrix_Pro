@@ -1,7 +1,7 @@
 /* i-Matrix service worker. Cache-first app shell. VERSION is a content hash set at build time.
    Cross-origin requests (weather / location lookups) are never intercepted or cached. */
 'use strict';
-const VERSION = '1.5.0+14f6af5a';
+const VERSION = '1.5.1+8f00a3b8';
 const CACHE = 'imatrix-' + VERSION;
 const PRECACHE = [
   "./",
@@ -21,10 +21,18 @@ const PRECACHE = [
 self.addEventListener('install', (event) => {
   event.waitUntil((async () => {
     const cache = await caches.open(CACHE);
+    const OPTIONAL = ['./farm-config.js'];   // deployment settings: a missing file must never block the offline install
     await Promise.all(PRECACHE.map(async (url) => {
-      const res = await fetch(new Request(url, { cache: 'reload' }));
-      if (!res.ok) throw new Error('Precache failed: ' + url + ' ' + res.status);
-      await cache.put(url, res);
+      const optional = OPTIONAL.indexOf(url) >= 0;
+      try {
+        const res = await fetch(new Request(url, { cache: 'reload' }));
+        if (!res.ok) throw new Error('Precache failed: ' + url + ' ' + res.status);
+        if (optional && !/javascript/i.test(res.headers.get('content-type') || '')) return;   // e.g. a host that answers with the app page
+        await cache.put(url, res);
+      } catch (e) {
+        if (optional) return;
+        throw e;
+      }
     }));
   })());
 });
