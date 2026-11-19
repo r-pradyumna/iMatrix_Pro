@@ -546,7 +546,7 @@
     <!-- SIDEBAR PANEL (LEFT) -->
     <header class="app-header" role="banner">
         <div class="app-logo" aria-hidden="true"><svg viewBox="0 0 512 512" aria-hidden="true" focusable="false"><defs><linearGradient id="lgG" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#4caf50"/><stop offset="1" stop-color="#1b5e20"/></linearGradient></defs><rect width="512" height="512" rx="112" fill="url(#lgG)"/><path d="M256 404V248" fill="none" stroke="#fff" stroke-width="26" stroke-linecap="round"/><path d="M256 262c0-86 56-142 150-142 0 96-56 152-150 142z" fill="#fff"/><path d="M256 312c0-62-40-98-118-98 0 72 40 106 118 98z" fill="#c8e6c9"/></svg></div>
-        <div><h1 class="app-brand-title">i-Matrix</h1><p class="app-brand-subtitle">Interactive Farm asset, Crop &amp; Harvest Management</p><p class="app-brand-credit">Creator - © Pradyumna R · <span id="brandVer">v1.5.1</span></p></div>
+        <div><h1 class="app-brand-title">i-Matrix</h1><p class="app-brand-subtitle">Interactive Farm asset, Crop &amp; Harvest Management</p><p class="app-brand-credit">Creator - © Pradyumna R · <span id="brandVer">v1.5.2</span></p></div>
         <div class="app-header-spacer"></div>
         <button type="button" id="headerBackupChip" class="status-chip" hidden aria-label="Backup reminder"></button>
     </header>
@@ -2913,7 +2913,15 @@ button,.node,.rail-btn{touch-action:manipulation}
    spin over a node was captured by that tiny scroller instead of scrolling the page. The grid now has no
    vertical scrolling of its own; it only scrolls horizontally when a wing is wider than the screen. */
 .matrix-card{flex:0 0 auto!important}
-#wingsGridContainer{flex:0 0 auto!important;overflow-x:auto!important;overflow-y:hidden!important}
+#wingsGridContainer{flex:0 0 auto!important;overflow:auto!important;max-height:max(380px,calc(100vh - 410px));max-height:max(380px,calc(100dvh - 410px));padding:0 4px 4px 0;box-sizing:border-box;border-radius:10px;overscroll-behavior:auto;scrollbar-width:auto;scrollbar-color:auto}
+#wingsGridContainer::-webkit-scrollbar{width:13px;height:13px}
+#wingsGridContainer::-webkit-scrollbar-track{background:#eaf0ec;border-radius:8px}
+#wingsGridContainer::-webkit-scrollbar-thumb{background:#9bb2a3;border-radius:8px;border:3px solid #eaf0ec}
+#wingsGridContainer::-webkit-scrollbar-thumb:hover{background:#7d9a89}
+#wingsGridContainer::-webkit-scrollbar-corner{background:#eaf0ec}
+#wingsGridContainer .wing-container{margin-bottom:0;width:max-content;min-width:100%;flex:none!important}
+#wingsGridContainer .matrix-grid{overflow:visible;max-width:none}
+#wingsGridContainer .wing-container>h4{position:sticky;left:0;top:0;z-index:7;background:#fff;padding:2px 0 4px;margin:0;width:max-content;max-width:100%}
 .matrix-grid{overflow-x:auto;overflow-y:hidden;overscroll-behavior-x:contain;overscroll-behavior-y:auto}
 .node:hover{transform:none;filter:brightness(1.08);box-shadow:0 4px 12px rgba(0,0,0,.28)}
 
@@ -3190,7 +3198,7 @@ input[type=time]{height:36px;min-height:36px;border:1px solid var(--stroke-subtl
     return;
   }
 
-  var APP_V = '1.5.1+8f00a3b8';
+  var APP_V = '1.5.2+84fae031';
   var FILE_NAME = 'iMatrix-Data' + (window.IMX_NS || '') + '.json', FORMAT = 1, MAX_SNAPS = 10;
   var LS_AT = 'iMatrix_savedAt' + (window.IMX_NS || ''), LS_META = 'iMatrix_meta' + (window.IMX_NS || '');
   var TYPES = [{ description: 'i-Matrix data (JSON)', accept: { 'application/json': ['.json'] } }];
@@ -3245,7 +3253,7 @@ input[type=time]{height:36px;min-height:36px;border:1px solid var(--stroke-subtl
   }
 
   /* ---------- IndexedDB ---------- */
-  var DB = null, idbOK = true;
+  var DB = null, idbOK = true, resetting = false, resetBusy = false;
   function idbOpen() {
     return new Promise(function (res, rej) {
       if (!window.indexedDB) { rej(new Error('no indexedDB')); return; }
@@ -3289,7 +3297,7 @@ input[type=time]{height:36px;min-height:36px;border:1px solid var(--stroke-subtl
   function lsSet(k, v) { try { localStorage.setItem(k, v); return true; } catch (e) { return false; } }
   function readMetaLS() { try { return JSON.parse(lsGet(LS_META) || 'null'); } catch (e) { return null; } }
   function persistMeta() {
-    if (!meta) return;
+    if (!meta || resetting) return;
     meta.dirty = dirty; meta.last = last;
     lsSet(LS_META, JSON.stringify(meta));
     if (idbOK && DB) kvSet('meta', JSON.parse(JSON.stringify(meta))).catch(noop);
@@ -3351,6 +3359,7 @@ input[type=time]{height:36px;min-height:36px;border:1px solid var(--stroke-subtl
   /* ---------- change tracking ---------- */
   var origSave = window.saveToCache;
   window.saveToCache = function () {
+    if (resetting) return true;   /* a reset is wiping this farm: nothing may write it back */
     var r = origSave.apply(this, arguments);
     try { onChanged(); } catch (e) { console.warn(e); }
     return r;
@@ -3364,7 +3373,7 @@ input[type=time]{height:36px;min-height:36px;border:1px solid var(--stroke-subtl
   function schedIdb() { clearTimeout(tI); tI = setTimeout(flushIdb, 250); }
   function flushIdb() {
     clearTimeout(tI);
-    if (!idbOK || !DB) return Promise.resolve();
+    if (resetting || !idbOK || !DB) return Promise.resolve();
     var p = kvSet('state', { json: curJson(), savedAt: lastChangeAt || Date.now() }).catch(noop);
     var today = ymd();
     if (meta && meta.lastAutoSnap !== today) { meta.lastAutoSnap = today; persistMeta(); takeSnapshot('Daily copy', true); }
@@ -3682,7 +3691,7 @@ input[type=time]{height:36px;min-height:36px;border:1px solid var(--stroke-subtl
     return handleOpened({ name: handle.name, text: text, lastModified: info.lastModified, handle: handle }, { explicit: true });
   }
   async function checkLinked() {
-    if (!bootDone || busy || !handle || !last || mode() !== 'handle' || current) return;
+    if (resetting || !bootDone || busy || !handle || !last || mode() !== 'handle' || current) return;
     var ok = await ensurePerm(handle, false, false);
     if (!ok) { needReconnect = true; permOK = false; paintAll(); notifyStatus(); return; }
     needReconnect = false; permOK = true;
@@ -3783,7 +3792,7 @@ input[type=time]{height:36px;min-height:36px;border:1px solid var(--stroke-subtl
     return saveShare(o);
   }
   function schedAutosave() {
-    if (!meta || !meta.autosave || mode() !== 'handle' || !handle || !last || !dirty || conflict || needReconnect) return;
+    if (resetting || !meta || !meta.autosave || mode() !== 'handle' || !handle || !last || !dirty || conflict || needReconnect) return;
     clearTimeout(tA);
     tA = setTimeout(function () { saveToFile({ silent: true, gesture: false }).catch(noop); }, 2500);
   }
@@ -3911,12 +3920,96 @@ input[type=time]{height:36px;min-height:36px;border:1px solid var(--stroke-subtl
     if (dirty && meta.autosave) schedAutosave();
   }
 
+  /* ---------- backup copy + reset this farm ---------- */
+  function backupName() {
+    var n = String((farmState.farm && farmState.farm.name) || '').replace(/[^A-Za-z0-9]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 30), d = new Date();
+    return 'iMatrix-Backup' + (n ? '-' + n : '') + '-' + d.getFullYear() + '-' + ('0' + (d.getMonth() + 1)).slice(-2) + '-' + ('0' + d.getDate()).slice(-2) + '.json';
+  }
+  /* A standalone backup: it never links the device to a file and never changes the "saved" state. The picker is opened
+     before the first await, so it still counts as the result of the user's tap. */
+  async function backupCopy() {
+    var ser = serialize((last ? last.rev : 0) + 1), name = backupName(), m = mode(), pr;
+    if (m === 'handle') {
+      try { pr = window.showSaveFilePicker({ suggestedName: name, types: TYPES, id: 'imatrix-backup' }); } catch (e) { return { ok: false, reason: 'error', message: (e && e.message) || String(e) }; }
+      var fh; try { fh = await pr; } catch (e) { if (e && e.name === 'AbortError') return { ok: false, reason: 'cancelled' }; return { ok: false, reason: 'error', message: (e && e.message) || String(e) }; }
+      try { var w = await fh.createWritable(); await w.write(ser.json); await w.close(); } catch (e) { return { ok: false, reason: 'error', message: (e && e.message) || String(e) }; }
+      return { ok: true, name: fh.name, how: 'file' };
+    }
+    var file = new File([ser.json], name, { type: 'application/json' });
+    if (m === 'share' && canShare(file)) {
+      try { await navigator.share({ files: [file], title: 'i-Matrix backup' }); return { ok: true, name: name, how: 'share' }; }
+      catch (e) { if (e && e.name === 'AbortError') return { ok: false, reason: 'cancelled' }; }
+    }
+    var okd = false; try { okd = triggerFileDownload(ser.json, name, 'application/json'); } catch (e) {}
+    return okd ? { ok: true, name: name, how: 'download' } : { ok: false, reason: 'error', message: 'The browser blocked the download. Check its download permissions.' };
+  }
+  function wipeLocal() {
+    var ns = window.IMX_NS || '';
+    var ks = ['SPNF_FarmState_DataV12' + ns, 'iMatrix_savedAt' + ns, 'iMatrix_meta' + ns, 'iMatrix_wx_v1' + ns, 'imxWxArea' + ns, 'imxWxAreaFail' + ns];
+    if (!ns) ks = ks.concat(['SPNF_FarmState_DataV11', 'SPNF_FarmState_DataV10', 'SPNF_FarmState_DataV9', 'SPNF_FarmState_DataV8']);   /* older copies would otherwise be "migrated" straight back */
+    ks.forEach(function (k) { try { localStorage.removeItem(k); } catch (e) {} try { sessionStorage.removeItem(k); } catch (e) {} });
+  }
+  function deleteDb() {
+    return new Promise(function (res) {
+      var r, done = false, t = setTimeout(function () { if (!done) { done = true; res(false); } }, 3500);
+      try { r = indexedDB.deleteDatabase('imatrix' + (window.IMX_NS || '')); } catch (e) { clearTimeout(t); res(false); return; }
+      r.onsuccess = function () { if (!done) { done = true; clearTimeout(t); res(true); } };
+      r.onerror = function () { if (!done) { done = true; clearTimeout(t); res(false); } };
+    });
+  }
+  function clearAllStores() {
+    return idbOpen().then(function (d) {
+      return new Promise(function (res) {
+        var t = d.transaction(['kv', 'snapshots'], 'readwrite');
+        t.objectStore('kv').clear(); t.objectStore('snapshots').clear();
+        t.oncomplete = t.onerror = t.onabort = function () { try { d.close(); } catch (e) {} res(); };
+      });
+    });
+  }
+  /* o.keepSafetyCopy: leave the old data on this device as a restore point ("Before reset") so the reset can be undone. */
+  function resetFarm(o) {
+    o = o || {};
+    if (resetting || resetBusy) return Promise.resolve({ ok: false, reason: 'busy' });
+    resetBusy = true;   /* set at once: a second tap before the first step finishes must be refused */
+    clearTimeout(tI); clearTimeout(tE); clearTimeout(tA);
+    var want = !!o.keepSafetyCopy;
+    var pre = want ? takeSnapshot('Before reset', false) : Promise.resolve(null);
+    return pre.then(function (rec) {
+      if (want && !rec) { resetBusy = false; return { ok: false, reason: 'nosafetycopy' }; }   /* could not save the safety copy: nothing is erased */
+      resetting = true; clearTimeout(tI); clearTimeout(tE); clearTimeout(tA);
+      try { if (rbc) rbc.postMessage('reset'); } catch (e) {}
+      var p = Promise.resolve();
+      if (idbOK && DB) {
+        if (rec) p = tx('kv', 'readwrite', function (s) { return s.clear(); }).catch(noop);   /* keep the restore points, drop the farm itself */
+        else { var d0 = DB; DB = null; p = (function () { try { d0.close(); } catch (e) {} return deleteDb(); })().then(function (okDel) { if (!okDel) return clearAllStores().catch(noop); }); }
+      }
+      return p.then(function () { wipeLocal(); return { ok: true, kept: !!rec }; });
+    }).catch(function (e) { resetting = false; resetBusy = false; return { ok: false, reason: 'error', message: (e && e.message) || String(e) }; });
+  }
+  /* another window of the same farm (for example the installed app plus a browser tab) must stop writing and reload */
+  var rbc = null;
+  try {
+    if (typeof BroadcastChannel !== 'undefined') {
+      rbc = new BroadcastChannel('imx-reset' + (window.IMX_NS || ''));
+      rbc.onmessage = function (e) {
+        if (!e || e.data !== 'reset' || resetting) return;
+        resetting = true; clearTimeout(tI); clearTimeout(tE); clearTimeout(tA);
+        try { toast('This farm was reset in another window. Reloading\u2026', 'warn'); } catch (x) {}
+        setTimeout(function () { try { (window.IMX_RELOAD || function () { location.reload(); })(); } catch (x) { location.reload(); } }, 1500);
+      };
+    }
+  } catch (e) { rbc = null; }
+  function finishReset() {
+    wipeLocal();   /* once more: a forecast that finished loading meanwhile must not leave a trace */
+    try { (window.IMX_RELOAD || function () { location.reload(); })(); } catch (e) { location.reload(); }
+  }
+
   /* ---------- global hooks ---------- */
   var _q = window.queueBackupRestore;
   if (typeof _q === 'function') {
     window.queueBackupRestore = function (p) { if (p && typeof p === 'object' && !Array.isArray(p)) delete p._imatrixFile; return _q.apply(this, arguments); };
   }
-  window.addEventListener('beforeunload', function (e) { if (bootDone && last && dirty) { e.preventDefault(); e.returnValue = ''; } });
+  window.addEventListener('beforeunload', function (e) { if (bootDone && last && dirty && !resetting) { e.preventDefault(); e.returnValue = ''; } });
   document.addEventListener('visibilitychange', function () {
     if (document.visibilityState === 'hidden') { flushIdb(); if (dirty && meta && meta.autosave) schedAutosave(); }
     else { paintAll(); run(checkLinked); }
@@ -3937,7 +4030,8 @@ input[type=time]{height:36px;min-height:36px;border:1px solid var(--stroke-subtl
     saveAs: saveAs, reload: reloadFromFile, reconnect: reconnect,
     needsAttention: function () { return !!last && (dirty || conflict || needReconnect); },
     dbStatus: dbStatus, takeSnapshot: takeSnapshot, listSnapshots: listSnapshots, restoreSnapshot: restoreSnapshot,
-    status: function () { return { mode: mode(), idb: idbOK, source: boot.source, firstRun: boot.firstRun, linked: !!last, name: last && last.name, rev: last && last.rev, dirty: dirty, conflict: conflict, needReconnect: needReconnect, autosave: !!(meta && meta.autosave), deviceName: meta && meta.deviceName, hasHandle: !!handle, booted: bootDone }; }
+    status: function () { return { mode: mode(), idb: idbOK, source: boot.source, firstRun: boot.firstRun, linked: !!last, name: last && last.name, rev: last && last.rev, dirty: dirty, conflict: conflict, needReconnect: needReconnect, autosave: !!(meta && meta.autosave), deviceName: meta && meta.deviceName, hasHandle: !!handle, booted: bootDone, savedAt: last && last.savedAt, resetting: resetting }; },
+    backupCopy: backupCopy, resetFarm: resetFarm, finishReset: finishReset
   };
 })();
 
@@ -4398,7 +4492,6 @@ function ivRenderLog() {
 }
 function ivDashRender(today) {
   var host = $('ivDash'); if (!host) return;
-  var oldList = host.querySelector('.ivd-list'), keepTop = oldList ? oldList.scrollTop : 0;
   var rows = ivWings().map(function (w) { return { w: w, st: ivStatus(w, today) }; });
   if (!rows.length) { host.innerHTML = '<div class="ivd-empty">Add a wing in Layout Matrix to start scheduling irrigation.</div>'; return; }
   var grp = function (s) { return s === 'overdue' || s === 'due' ? 'need' : s === 'soon' ? 'soon' : s === 'ok' ? 'ok' : 'off'; };
@@ -4409,15 +4502,21 @@ function ivDashRender(today) {
   var COL = { overdue: '#c62828', due: '#ef6c00', soon: '#f9a825', ok: '#2e7d32', 'new': '#78909c', paused: '#78909c' };
   var pill = function (k, label, n, col) { return '<button type="button" class="ivd-p" data-ivf="' + k + '" aria-pressed="' + (f === k) + '">' + (col ? '<i style="background:' + col + '"></i>' : '') + label + ' <b>' + n + '</b></button>'; };
   var h = '<div class="ivd-sum" role="group" aria-label="Filter wings by irrigation status">' + pill('need', 'Needs water', C.need, '#c62828') + pill('soon', 'Tomorrow', C.soon, '#f9a825') + pill('ok', 'Later', C.ok, '#2e7d32') + pill('off', 'Paused', C.off, '#78909c') + pill('all', 'All', rows.length, '') + '</div>';
-  h += '<div class="ivd-list" role="list">' + list.map(function (r) {
-    var st = r.st, s = st.state, name = esc(r.w.name), p = esc(r.w.prefix);
+  var LIM = iv.dashMore ? 100000 : 18, shown = list.slice(0, LIM);
+  h += '<div class="ivt-grid" role="list">' + shown.map(function (r) {
+    var st = r.st, s = st.state, name = esc(r.w.name), p = esc(r.w.prefix), sc = st.sched;
     var txt = { paused: 'Paused', 'new': 'Not started', overdue: 'Overdue ' + (-st.diff) + ' d', due: 'Due today', soon: 'Tomorrow', ok: st.due ? 'Next ' + fmtDate(st.due, { day: 'numeric', month: 'short' }) : '' }[s];
     var last = st.lastW ? 'Last ' + ivAgo(today, st.lastW.date) : 'Never watered';
-    var tip = (st.lastW ? 'Last watered ' + fmtDate(st.lastW.date) + ' (' + ivAgo(today, st.lastW.date) + ')' : 'Never watered') + (st.due && s !== 'paused' ? ' \u00B7 next due ' + fmtDate(st.due) : '');
-    return '<div class="ivd-r" role="listitem" title="' + esc(tip) + '"><i class="ivd-d" style="background:' + COL[s] + '"></i><span class="ivd-n">' + name + '</span><span class="ivd-s" style="color:' + COL[s] + '">' + esc(txt) + '</span><span class="ivd-l">' + esc(last) + '</span><button type="button" class="ivd-b" data-iv="log" data-wing="' + p + '" aria-label="Log watering for ' + name + '" title="Log watering"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3s6 6.2 6 10.5A6 6 0 0 1 6 13.5C6 9.2 12 3 12 3z"/></svg></button></div>';
+    var plan = 'Every ' + sc.everyDays + ' d \u00B7 ' + sc.minutes + ' min';
+    var tip = name + ': ' + txt + '. ' + (st.lastW ? 'Last watered ' + fmtDate(st.lastW.date) + ' (' + ivAgo(today, st.lastW.date) + ')' : 'Never watered') + (st.due && s !== 'paused' ? ' \u00B7 next due ' + fmtDate(st.due) : '') + ' \u00B7 ' + plan;
+    return '<div class="ivt ivt-' + s + '" role="listitem" style="--c:' + COL[s] + '" title="' + esc(tip) + '">' +
+      '<div class="ivt-n">' + name + '</div><div class="ivt-p">' + p + '</div>' +
+      '<svg class="ivt-i" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3s6 6.2 6 10.5A6 6 0 0 1 6 13.5C6 9.2 12 3 12 3z"/></svg>' +
+      '<div class="ivt-s">' + esc(txt) + '</div><div class="ivt-l">' + esc(last) + '</div><div class="ivt-l">' + esc(plan) + '</div>' +
+      '<button type="button" class="ivt-b" data-iv="log" data-wing="' + p + '" aria-label="Log watering for ' + name + '" title="Log watering">Log watering</button></div>';
   }).join('') + '</div>';
+  if (list.length > shown.length) h += '<div class="ivt-more"><button type="button" class="ivd-p" data-ivmore>Show all ' + list.length + ' wings</button></div>';
   host.innerHTML = h;
-  var nl = host.querySelector('.ivd-list'); if (nl) nl.scrollTop = keepTop;
 }
 function ivRender(bg) {
   if (!$('panel-irrigation') || !farmState || !farmState.irrigation) return;
@@ -4529,7 +4628,7 @@ function initIrrigation() {
     else if (a === 'del') { var id = b.getAttribute('data-id'); askConfirm('Delete this irrigation entry? This can\u2019t be undone.', function () { var e0 = ivData().log.filter(function (x) { return x.id === id; })[0]; ivData().log = ivData().log.filter(function (x) { return x.id !== id; }); pushAuditLog(e0 ? e0.wing : 'Irrigation', 'Irrigation Entry Deleted', e0 ? e0.type + ' on ' + e0.date + ' (' + ivWingName(e0.wing) + ') removed.' : 'Entry removed.'); ivRender(); }); }
   };
   root.addEventListener('click', handler);
-  var dash = $('ivDashCard'); if (dash) dash.addEventListener('click', function (e) { var fb = e.target.closest('[data-ivf]'); if (fb) { iv.dashF = fb.getAttribute('data-ivf'); ivDashRender(iv.today || todayStr()); return; } var b = e.target.closest('[data-iv-open]'); if (b && window.iMatrixNav) window.iMatrixNav.open('irrigation'); else handler(e); });
+  var dash = $('ivDashCard'); if (dash) dash.addEventListener('click', function (e) { var mb = e.target.closest('[data-ivmore]'); if (mb) { iv.dashMore = true; ivDashRender(iv.today || todayStr()); return; } var fb = e.target.closest('[data-ivf]'); if (fb) { iv.dashF = fb.getAttribute('data-ivf'); iv.dashMore = false; ivDashRender(iv.today || todayStr()); return; } var b = e.target.closest('[data-iv-open]'); if (b && window.iMatrixNav) window.iMatrixNav.open('irrigation'); else handler(e); });
   $('ivType').addEventListener('change', ivFormType);
   $('ivSave').addEventListener('click', ivSave);
   $('ivCancel').addEventListener('click', function () { $('ivFormCard').hidden = true; });
@@ -4806,7 +4905,7 @@ var GUIDE='<details open><summary><b>1. Install the app</b></summary><p><b>iPhon
  '<details><summary><b>2. One-time setup (the checklist)</b></summary><ol><li><b>Farm name &amp; spacing</b> \u2013 type your farm name; choose feet or metres and the distance between plants.</li><li><b>Weather location</b> \u2013 enter your PIN/ZIP code or coordinates.</li><li><b>Crops</b> \u2013 keep the crops you grow, add your varieties and prices.</li><li><b>Block pattern</b> \u2013 in Matrix Designer choose the block size (default 9 \u00D7 9) and paint which crop sits in each cell. This block is repeated everywhere.</li><li><b>Wings</b> \u2013 import a layout template (Farm profile), or add a wing in Layout Matrix, then \u201CFill a wing with blocks\u201D: say how many blocks across and down, and any extra rows or columns for uneven edges.</li><li><b>Farm photo</b> (optional) \u2013 upload a north-up satellite picture, then Farm Map \u2192 Edit layout \u2192 Place on map and drag each wing\u2019s corners onto the picture.</li><li><b>Irrigation</b> \u2013 set how often and how long each wing is watered.</li><li><b>Data file</b> \u2013 link a data file and keep a backup.</li></ol></details>'+
  '<details><summary><b>3. Standard parameters &amp; recommended starting values</b></summary><table style="width:100%;font-size:12.5px;border-collapse:collapse"><tr><th align=left>Parameter</th><th align=left>What it means</th><th align=left>Start with</th></tr><tr><td>Block size</td><td>Plants in one repeating block</td><td>9 \u00D7 9</td></tr><tr><td>Plant spacing</td><td>Distance between plants</td><td>4 ft (1.2 m)</td></tr><tr><td>Extra rows/columns</td><td>Plants beyond whole blocks at uneven edges</td><td>0</td></tr><tr><td>Irrigation interval</td><td>Days between watering</td><td>3 days</td></tr><tr><td>Rain alert</td><td>Rain that triggers an alert</td><td>40 mm</td></tr><tr><td>Wind alert</td><td>Gusts that trigger an alert</td><td>50 km/h</td></tr><tr><td>Heat / cold alert</td><td>Temperatures to warn about</td><td>38 \u00B0C / 10 \u00B0C</td></tr><tr><td>Dry-spell alert</td><td>Days without rain</td><td>7 days</td></tr></table></details>'+
  '<details><summary><b>4. Daily use</b></summary><p>Open <i>Interactive Grid Map</i>, choose <b>Grid</b> or <b>Farm Map</b>, then pick a mode: <b>Inspect</b> (open a node), <b>Quick health</b> (tap to cycle health) or <b>Bulk edit</b> (select many nodes). Log watering from the Irrigation card, record harvests in Harvest, and check the Weather card each morning.</p></details>'+
- '<details><summary><b>5. Back up and move data between devices</b></summary><p>Link a data file (Backup panel) and save after each work session. To use another device, open the same data file there. Always save on the old device first, and use one device at a time.</p></details>'+
+ '<details><summary><b>5. Back up and move data between devices</b></summary><p>Link a data file (Backup panel) and save after each work session. To use another device, open the same data file there. Always save on the old device first, and use one device at a time.</p><p><b>Starting over:</b> Data File &rarr; <i>Reset this farm&hellip;</i> erases this farm from this device. It asks you to save a backup copy first, then to type RESET. Your data file and backups are not deleted, and you can keep a safety copy under Restore points to undo.</p></details>'+
  '<details><summary><b>6. Updates and problems</b></summary><p>The header shows the app version. Updates apply when you open the app online (tap <i>Reload now</i> if asked). If something looks old, close all app windows and reopen. If a screen looks empty, check that the wing has been filled (step 5).</p></details>';
 function modal(){var m=$('setupModal');if(!m){m=document.createElement('div');m.id='setupModal';m.style.cssText='position:fixed;inset:0;z-index:3050;background:rgba(0,0,0,.5);display:none;align-items:center;justify-content:center;padding:12px';m.innerHTML='<div role="dialog" aria-modal="true" aria-label="Setup and guide" style="background:#fff;color:#1d2733;border-radius:12px;max-width:720px;width:100%;max-height:92vh;overflow:auto;padding:16px"><div id="sdBody"></div></div>';document.body.appendChild(m);
  m.addEventListener('click',function(e){if(e.target===m)closeM();var b=e.target.closest('[data-sd]');if(!b)return;var a=b.getAttribute('data-sd'),k=b.getAttribute('data-k');
@@ -4900,21 +4999,21 @@ window.iMatrixFarms={unlocked:unlocked,current:curId,registry:reg};
 #setupModal [role=dialog]:focus,#farmMgrModal [role=dialog]:focus{outline:none}
 </style>
 <script id="app-v151-js">
-/* i-Matrix 1.5.1: small safety and usability layer.
+/* i-Matrix 1.5.1+: small safety and usability layer.
    - version badge in the header
    - Escape / focus handling for the Setup and Farms dialogs, and for the confirm box
    - no misleading "storage isn't available" alert while the app database (IndexedDB) is working */
 (function () {
   'use strict';
   var $ = function (i) { return document.getElementById(i); };
-  var APP_V = '1.5.1+8f00a3b8';
+  var APP_V = '1.5.2+84fae031';
 
   /* ---- version badge ---- */
   function badge() {
     var t = document.querySelector('.app-brand-title'), v = $('brandVer');
     if (!t || !v || $('imxVerBadge')) return;
     var s = document.createElement('span');
-    s.id = 'imxVerBadge'; s.className = 'imx-ver'; s.textContent = (v.textContent || '').trim() || 'v1.5.1';
+    s.id = 'imxVerBadge'; s.className = 'imx-ver'; s.textContent = (v.textContent || '').trim() || 'v1.5.2';
     s.title = 'i-Matrix version ' + APP_V;
     t.appendChild(s);
   }
@@ -4984,12 +5083,260 @@ window.iMatrixFarms={unlocked:unlocked,current:curId,registry:reg};
   if (document.readyState === 'complete') setTimeout(badge, 150); else window.addEventListener('load', function () { setTimeout(badge, 150); }, { once: true });
 })();
 </script>
+<style id="v152-css">
+/* ===== 1.5.2 ===== */
+
+/* ---- irrigation status tiles (same look as the daily weather tiles) ---- */
+.ivt-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(122px,1fr));gap:8px}
+.ivt{--c:#cfe3d2;border:1px solid #edf2ee;border-top:4px solid var(--c);border-radius:11px;background:var(--surface-muted,#f6f9f7);padding:8px 8px 9px;text-align:center;font-size:11.5px;line-height:1.35;min-width:0;display:flex;flex-direction:column;align-items:center}
+.ivt-overdue,.ivt-due{background:#fff6f2}
+.ivt-soon{background:#fffbea}
+.ivt-n{font-weight:700;font-size:12px;color:var(--ink,#17231c);max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.ivt-p{color:var(--text-muted,#6a776f);font-size:10.5px;letter-spacing:.2px}
+.ivt-i{width:28px;height:28px;margin:5px auto 3px;display:block;fill:none;stroke:var(--c);stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+.ivt-s{font-weight:700;font-size:12.5px;color:var(--c);max-width:100%}
+.ivt-overdue .ivt-s,.ivt-due .ivt-s{font-size:13px}
+.ivt-l{color:var(--text-muted,#6a776f);font-size:11px;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.ivt-b{all:unset;box-sizing:border-box;cursor:pointer;margin-top:7px;height:26px;padding:0 10px;border-radius:8px;background:#e8f1fb;color:#1565c0;font-size:11.5px;font-weight:650;display:inline-flex;align-items:center;white-space:nowrap}
+.ivt-b:hover{background:#d3e5f8}
+.ivt-b:focus-visible{outline:2px solid #2e7d32;outline-offset:2px}
+.ivt-overdue .ivt-b,.ivt-due .ivt-b{background:#1565c0;color:#fff}
+.ivt-more{margin-top:8px;text-align:center}
+@media (max-width:480px){.ivt-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
+
+/* ---- grid search ---- */
+#nodeSearchCount{font-size:12px;color:var(--text-muted,#6a776f);white-space:nowrap;min-width:64px}
+.node.search-match{scroll-margin:48px 8px 8px 8px}
+
+/* ---- reset this farm ---- */
+.rs-card{border-color:#f0cccc!important}
+.rs-card .section-title{color:#b71c1c}
+.rs-card p{margin:0 0 10px}
+.rs-list{margin:0 0 10px;padding-left:20px;font-size:13px;line-height:1.5}
+.rs-list li{margin:2px 0}
+.rs-bk{margin:0 0 12px;padding:9px 12px;border-radius:10px;font-size:12.5px;line-height:1.45;border-left:4px solid}
+.rs-bk.ok{background:#f1f8f2;border-color:#43a047;color:#1f4d27}
+.rs-bk.warn{background:#fff8ee;border-color:#f57c00;color:#5b3300}
+.rs-chk{display:flex;gap:9px;align-items:flex-start;font-size:13px;line-height:1.45;margin:10px 0}
+.rs-chk input{margin-top:3px;flex:0 0 auto}
+.rs-input{width:100%;box-sizing:border-box;height:40px;padding:0 12px;border:2px solid var(--stroke-subtle,#dbe3de);border-radius:10px;font-size:16px;letter-spacing:2px;text-transform:uppercase}
+.rs-input:focus{border-color:#c62828;outline:none;box-shadow:0 0 0 4px rgba(198,40,40,.15)}
+.rs-dialog .btn[disabled]{opacity:.45;cursor:not-allowed}
+
+</style>
+<script id="app-v152-js">
+/* i-Matrix 1.5.2: Reset this farm (with a backup step) and grid search that jumps to the first match. */
+(function () {
+  'use strict';
+  var $ = function (i) { return document.getElementById(i); };
+  function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
+  function D() { return window.iMatrixData; }
+  function st() { try { return D().status(); } catch (e) { return {}; } }
+  function ago(ms) {
+    if (!ms) return 'earlier';
+    var s = Math.max(0, Math.round((Date.now() - ms) / 1000)); if (s < 90) return 'just now';
+    var m = Math.round(s / 60); if (m < 60) return m + ' min ago';
+    var h = Math.round(m / 60); if (h < 36) return h + ' h ago';
+    return Math.round(h / 24) + ' days ago';
+  }
+
+  /* =============================== reset this farm =============================== */
+  var cur = null, S = { savedName: '', how: '', busy: false };
+  function closeDlg() {
+    if (!cur) return;
+    document.removeEventListener('keydown', cur.onKey, true);
+    var c = cur; cur = null; c.ov.remove();
+    try { if (c.prev && c.prev.focus && document.contains(c.prev)) c.prev.focus(); } catch (e) {}
+  }
+  function openDlg(spec) {
+    var prev = cur ? cur.prev : document.activeElement;
+    if (cur) { document.removeEventListener('keydown', cur.onKey, true); cur.ov.remove(); cur = null; }
+    var ov = document.createElement('div'); ov.className = 'df-overlay rs-overlay';
+    var d = document.createElement('div'); d.className = 'df-dialog rs-dialog'; d.setAttribute('role', 'dialog'); d.setAttribute('aria-modal', 'true'); d.setAttribute('aria-labelledby', 'rsT');
+    d.innerHTML = '<h3 id="rsT">' + esc(spec.title) + '</h3><div class="df-dlg-body">' + spec.body + '</div><div class="df-dlg-btns"></div>';
+    var bt = d.querySelector('.df-dlg-btns');
+    spec.buttons.forEach(function (b) {
+      var el = document.createElement('button'); el.type = 'button';
+      el.className = 'btn' + (b.kind === 'secondary' ? ' btn-secondary' : b.kind === 'danger' ? ' btn-danger' : ''); el.textContent = b.label;
+      if (b.id) el.id = b.id; if (b.disabled) el.disabled = true;
+      el.addEventListener('click', function () { if (b.onClick) b.onClick(el); });
+      bt.appendChild(el);
+    });
+    function onKey(e) {
+      if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); if (!S.busy) closeDlg(); return; }
+      if (e.key !== 'Tab') return;
+      var f = [].slice.call(d.querySelectorAll('button,input,select,textarea,[tabindex]:not([tabindex="-1"])')).filter(function (x) { return !x.disabled && x.offsetParent !== null; });
+      if (!f.length) return;
+      var a = f[0], z = f[f.length - 1];
+      if (!d.contains(document.activeElement)) { e.preventDefault(); a.focus(); }
+      else if (e.shiftKey && document.activeElement === a) { e.preventDefault(); z.focus(); }
+      else if (!e.shiftKey && document.activeElement === z) { e.preventDefault(); a.focus(); }
+    }
+    document.addEventListener('keydown', onKey, true);
+    ov.appendChild(d); document.body.appendChild(ov); cur = { ov: ov, dlg: d, onKey: onKey, prev: prev };
+    var f0 = spec.focus && d.querySelector(spec.focus); (f0 || bt.querySelector('button')).focus();
+    return d;
+  }
+  function msg(text, kind) { var m = $('rsMsg'); if (!m) return; m.hidden = !text; m.className = 'v12-msg' + (kind ? ' ' + kind : ''); m.textContent = text || ''; }
+  function FS() { try { return farmState; } catch (e) { return {}; } }
+  function farmName() { var f = FS(); return (f.farm && f.farm.name) || ''; }
+  function counts() {
+    var f = FS();
+    return { wings: (f.wings || []).length, nodes: Object.keys(f.nodes || {}).length, harvest: (f.harvestLog || []).length, ledger: (f.ledger || []).length, irr: ((f.irrigation || {}).log || []).length, photo: !!(f.farm && f.farm.map && f.farm.map.image) };
+  }
+  function backedUp(s) { return !!S.savedName || !!(s.linked && !s.dirty && !s.conflict && !s.needReconnect); }
+  function bkBlock(s) {
+    if (S.savedName) return '<div class="rs-bk ok">&#10003; Backup saved: <b>' + esc(S.savedName) + '</b>' + (S.how === 'download' ? '. It was downloaded: look in your Downloads folder.' : S.how === 'share' ? '. Make sure you tapped Save to Files.' : '.') + '</div>';
+    if (s.linked && !s.dirty && !s.conflict && !s.needReconnect) return '<div class="rs-bk ok">&#10003; Your data file <b>' + esc(s.name) + '</b> is up to date (saved ' + esc(ago(s.savedAt)) + '). It stays as it is. You can still save an extra copy.</div>';
+    if (s.linked) return '<div class="rs-bk warn">&#9888; Your data file <b>' + esc(s.name) + '</b> does not have your latest changes. Save a backup copy first.</div>';
+    return '<div class="rs-bk warn">&#9888; You have no backup yet. Save a backup copy so you can get everything back later.</div>';
+  }
+
+  function step1() {
+    var s = st(), c = counts(), name = farmName() || 'this farm', ok = backedUp(s);
+    var body =
+      '<p>This erases <b>' + esc(name) + '</b> from this device and restarts the app as a new, empty farm. It removes:</p>' +
+      '<ul class="rs-list"><li>' + c.wings + ' wings and ' + c.nodes + ' plant positions with their crops and health records</li>' +
+      '<li>' + c.harvest + ' harvest entries, ' + c.ledger + ' ledger entries and ' + c.irr + ' irrigation entries</li>' +
+      '<li>the weather location' + (c.photo ? ', the farm photo and map positions' : ', map positions') + ', settings and checklist progress</li>' +
+      '<li>the link to your data file</li></ul>' +
+      '<p class="df-muted">Not touched: your data file and any backup files, other farms on this device, and the app itself.</p>' +
+      bkBlock(s) + '<div id="rsMsg" class="v12-msg" role="status" aria-live="polite" hidden></div>';
+    openDlg({
+      title: 'Back up before you erase', body: body, focus: ok ? '#rsNext' : '#rsBackup',
+      buttons: [
+        { id: 'rsBackup', label: S.savedName ? 'Save another copy\u2026' : 'Save a backup copy\u2026', kind: ok ? 'secondary' : '', onClick: doBackup },
+        { id: 'rsNext', label: ok ? 'Continue' : 'Continue without a backup', kind: ok ? '' : 'secondary', onClick: step2 },
+        { id: 'rsCancel', label: 'Cancel', kind: 'secondary', onClick: closeDlg }
+      ]
+    });
+  }
+  function doBackup(el) {
+    if (S.busy) return; S.busy = true; el.disabled = true; msg('Saving the backup\u2026');
+    var p; try { p = D().backupCopy(); } catch (e) { p = Promise.resolve({ ok: false, reason: 'error', message: e && e.message }); }
+    Promise.resolve(p).then(function (r) {
+      S.busy = false;
+      if (r && r.ok) { S.savedName = r.name || 'backup'; S.how = r.how || ''; step1(); return; }
+      var b = $('rsBackup'); if (b) b.disabled = false;
+      if (r && r.reason === 'cancelled') msg('No backup was saved. You can try again or continue without one.', 'warn');
+      else msg('The backup could not be saved' + (r && r.message ? ': ' + r.message : '.') + ' Try again, or continue without a backup.', 'err');
+    });
+  }
+  function step2() {
+    var s = st(), ok = backedUp(s);
+    var body =
+      '<p>Last step. Type <b>RESET</b> to confirm that you want to erase <b>' + esc(farmName() || 'this farm') + '</b> from this device.</p>' +
+      '<input type="text" id="rsType" class="rs-input" autocomplete="off" autocapitalize="characters" spellcheck="false" aria-label="Type RESET to confirm" placeholder="RESET">' +
+      '<label class="rs-chk"><input type="checkbox" id="rsKeep"' + (ok ? '' : ' checked') + '><span>Keep a safety copy of this farm on this device (Data File &rarr; Restore points) so I can undo this. ' + (ok ? 'Untick it for a complete erase.' : 'Recommended, because you have not saved a backup.') + '</span></label>' +
+      '<div id="rsMsg" class="v12-msg" role="status" aria-live="polite" hidden></div>';
+    var dd = openDlg({
+      title: 'Erase this farm?', body: body, focus: '#rsType',
+      buttons: [
+        { id: 'rsGo', label: 'Erase this farm and restart', kind: 'danger', disabled: true, onClick: doErase },
+        { id: 'rsBack', label: 'Back', kind: 'secondary', onClick: step1 },
+        { id: 'rsCancel', label: 'Cancel', kind: 'secondary', onClick: closeDlg }
+      ]
+    });
+    var inp = dd.querySelector('#rsType'), go = dd.querySelector('#rsGo');
+    function sync() { go.disabled = S.busy || inp.value.trim().toUpperCase() !== 'RESET'; }
+    inp.addEventListener('input', sync);
+    inp.addEventListener('keydown', function (e) { if (e.key === 'Enter') { e.preventDefault(); sync(); if (!go.disabled) doErase(go); } });
+  }
+  function doErase(go) {
+    if (S.busy || !cur) return;
+    var keep = !!($('rsKeep') && $('rsKeep').checked);
+    S.busy = true;
+    [].forEach.call(cur.dlg.querySelectorAll('button,input'), function (x) { x.disabled = true; });
+    msg('Erasing\u2026');
+    var p; try { p = D().resetFarm({ keepSafetyCopy: keep }); } catch (e) { p = Promise.resolve({ ok: false, reason: 'error', message: e && e.message }); }
+    Promise.resolve(p).then(function (r) {
+      if (r && r.ok) {
+        msg(r.kept ? 'Done. A safety copy was kept under Restore points. Restarting\u2026' : 'Done. Restarting\u2026');
+        setTimeout(function () { try { D().finishReset(); } catch (e) { location.reload(); } }, 700);
+        return;
+      }
+      S.busy = false;
+      [].forEach.call(cur.dlg.querySelectorAll('button,input'), function (x) { x.disabled = false; });
+      var inp = $('rsType'), g = $('rsGo'); if (inp && g) g.disabled = inp.value.trim().toUpperCase() !== 'RESET';
+      msg(r && r.reason === 'nosafetycopy'
+        ? 'A safety copy could not be saved in this browser, so nothing was erased. Untick the safety-copy box after saving a backup, or cancel.'
+        : 'The farm could not be erased' + (r && r.message ? ': ' + r.message : '.') + ' Nothing was changed.', 'err');
+    });
+  }
+  function startReset() { S = { savedName: '', how: '', busy: false }; step1(); }
+
+  function addCard() {
+    var panel = $('panel-backup'); if (!panel || $('rsCard')) return;
+    var c = document.createElement('div'); c.className = 'section-card rs-card'; c.id = 'rsCard';
+    c.innerHTML = '<div class="section-title">Reset this farm</div><p class="df-muted">Erase this farm from this device and start again with an empty farm. You are asked to save a backup copy first. Your data file and backup files are not deleted.</p><button type="button" class="btn btn-danger" id="rsOpen">Reset this farm\u2026</button>';
+    panel.appendChild(c);
+    c.querySelector('#rsOpen').addEventListener('click', startReset);
+  }
+  window.iMatrixReset = { open: startReset, close: closeDlg };
+
+  /* =============================== grid search: count + jump to the first match =============================== */
+  function afterSearch(q) {
+    var box = $('wingsGridContainer'), inp = $('nodeSearchBox'); if (!box || !inp) return;
+    var lab = $('nodeSearchCount');
+    if (!lab) { lab = document.createElement('span'); lab.id = 'nodeSearchCount'; lab.setAttribute('role', 'status'); lab.setAttribute('aria-live', 'polite'); inp.parentNode.appendChild(lab); }
+    if (!q) { lab.textContent = ''; return; }
+    var ms = [].filter.call(box.querySelectorAll('.node.search-match'), function (n) { return !n.classList.contains('node-inactive'); });
+    lab.textContent = ms.length ? ms.length + (ms.length === 1 ? ' match' : ' matches') : 'No matches';
+    if (!ms.length) return;
+    var r = ms[0].getBoundingClientRect(), b = box.getBoundingClientRect(), dy = 0, dx = 0;
+    if (r.top < b.top + 44) dy = r.top - b.top - 48; else if (r.bottom > b.bottom - 16) dy = r.bottom - b.bottom + 20;
+    if (r.left < b.left + 4) dx = r.left - b.left - 12; else if (r.right > b.right - 16) dx = r.right - b.right + 20;
+    if (dy || dx) box.scrollBy({ top: dy, left: dx, behavior: 'smooth' });
+  }
+  var fn0 = window.filterNodes;
+  if (typeof fn0 === 'function') window.filterNodes = function (q) { var r = fn0.apply(this, arguments); try { afterSearch(String(q || '').trim()); } catch (e) {} return r; };
+
+
+  /* =============================== grid box: fit the height to the screen =============================== */
+  var fitQ = 0;
+  function fitGrid() {
+    var box = $('wingsGridContainer'); if (!box) return;
+    if (box.offsetParent === null) return;                         /* hidden (Farm Map view) */
+    var card = box.closest('.matrix-card'), main = document.querySelector('.main-content'); if (!card) return;
+    var vh = window.innerHeight || document.documentElement.clientHeight;
+    var mainScrolls = main && getComputedStyle(document.body).overflowY === 'hidden';
+    var top = mainScrolls ? main.getBoundingClientRect().top : 0;          /* where the card's top edge sits when scrolled to the top */
+    var toolbar = box.getBoundingClientRect().top - card.getBoundingClientRect().top;
+    var rail = $('appRail'), reserve = 14;
+    if (rail && getComputedStyle(rail).position === 'fixed') { var rr = rail.getBoundingClientRect(); if (rr.top > vh / 2) reserve += rr.height; }   /* phone: bottom menu bar */
+    var avail = Math.floor(vh - top - toolbar - reserve);
+    box.style.maxHeight = Math.max(300, avail) + 'px';
+  }
+  function scheduleFit() { if (fitQ) return; fitQ = requestAnimationFrame(function () { fitQ = 0; try { fitGrid(); } catch (e) {} }); }
+  function watchGrid() {
+    var box = $('wingsGridContainer'); if (!box) return;
+    window.addEventListener('resize', scheduleFit); window.addEventListener('orientationchange', scheduleFit);
+    if (window.ResizeObserver) {                                    /* the rows above the grid change height (Quick-health options, hints) */
+      var ro = new ResizeObserver(scheduleFit);
+      for (var e = box.previousElementSibling; e; e = e.previousElementSibling) ro.observe(e);
+      var h = document.querySelector('.app-header'); if (h) ro.observe(h);
+    }
+    var seg = $('viewSeg'); if (seg) seg.addEventListener('click', function () { setTimeout(scheduleFit, 60); });
+    var rb = window.rebuildGrids; if (typeof rb === 'function') window.rebuildGrids = function () { var r = rb.apply(this, arguments); scheduleFit(); return r; };
+    [0, 300, 1200, 3000].forEach(function (t) { setTimeout(scheduleFit, t); });
+  }
+
+  function init() {
+    addCard();
+    watchGrid();
+    var box = $('wingsGridContainer');
+    if (box) { box.setAttribute('role', 'region'); box.setAttribute('aria-label', 'Interactive grid. Scroll to see more of the farm.'); }
+  }
+  if (document.readyState === 'complete') setTimeout(init, 0); else window.addEventListener('load', function () { setTimeout(init, 0); }, { once: true });
+})();
+
+</script>
 <script id="app-pwa-js">
 /* i-Matrix PWA layer: service worker registration, install prompt, update flow, offline + storage status */
 (function(){
   'use strict';
   var $=function(id){return document.getElementById(id);};
-  var SW_URL='./sw.js', APP_VERSION='1.5.1+8f00a3b8';
+  var SW_URL='./sw.js', APP_VERSION='1.5.2+84fae031';
   var secure=(location.protocol==='https:')||/^(localhost|127\.0\.0\.1|\[::1\])$/.test(location.hostname);
   var standalone=function(){return (window.matchMedia&&matchMedia('(display-mode: standalone)').matches)||window.navigator.standalone===true;};
   var ua=navigator.userAgent||'';

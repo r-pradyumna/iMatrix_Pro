@@ -1,14 +1,36 @@
-## i-Matrix 1.5.1
+## i-Matrix 1.5.2
 
 Start with INSTALL.md, then use the in-app **Setup & Guide** (button under the app name).
 The app version is shown next to the name in the header (and under Data File > App status).
+
+### What is new in 1.5.2
+
+**Reset this farm** (Data File panel, last card). Erases this farm from this device and restarts the app as a new, empty farm.
+1. **Back up first.** The first window lists what will be erased and shows your backup status. **Save a backup copy...** writes a complete backup file (a normal i-Matrix data file named `iMatrix-Backup-<farm>-<date>.json`) through the same file picker, Share sheet (iPhone/iPad) or download (Safari on Mac) that your data file uses. It does not link the device to that file. If your data file is already up to date the window says so and **Continue** is the main button; otherwise it warns and the main button stays on **Save a backup copy...**.
+2. **Type RESET** to confirm. A box lets you **keep a safety copy** on this device (Data File > Restore points > "Before reset") so you can undo. It is ticked by default when you skipped the backup, and unticked after a backup (a complete erase).
+3. The app restarts. You see the welcome window like on a new install: **Open data file...** (pick your backup to get everything back) or **Start new** (the Setup checklist opens).
+
+What it does and does not touch:
+- Erases: all records, layout, photo and map positions, weather location, irrigation, settings, checklist progress, restore points (unless you keep the safety copy), and the **link** to your data file.
+- Does **not** touch: your data file and backup files, other farms on this device (with the master key, each farm has its own storage), or the app itself.
+- If the same farm is open in another window or tab, that window is told, stops writing and reloads, so it cannot put the old data back.
+- A reset on a device that still holds older-version copies of the data erases those too, so they cannot "migrate" back.
+
+**Interactive Grid Map scrolls inside its own box.** The grid now has **both a vertical and a horizontal scroll bar** and a height that fits your screen, so the title, view switch, layout selector, **search box** and legend stay on screen while you move around a big farm.
+- Wheel or swipe over the grid scrolls the grid first; at its end the scroll carries on to the page. Shift + wheel scrolls sideways.
+- The block name stays pinned at the top while you scroll through that block.
+- **Search** jumps to the first match, shows how many cells match ("12 matches"), and still dims the rest.
+- If the whole farm fits on your screen no scroll bars appear at all and the wheel simply scrolls the page, as before.
+- The box re-fits when you resize the window, rotate the phone, or open the Quick-health options.
+
+**Irrigation Status is now tiles** like the 10-day weather strip: one tile per block with its name, a colour-coded drop (red overdue, orange due today, yellow tomorrow, green later, grey paused/not started), the status, when it was last watered, its watering plan and a **Log watering** button. The summary above the tiles is unchanged: **Needs water / Tomorrow / Later / Paused / All** with counts; tap one to filter. With many blocks the first 18 are shown with a **Show all N wings** button.
 
 ### One app for every farm
 - **Setup checklist and user guide** inside the app (progress, standard parameters, install help).
 - **Matrix Designer** (Layout Matrix): design one block (default 9 x 9, up to 30 x 30) with crops and intercrops, set plant spacing in feet or metres, then **fill a wing with blocks**. Extra rows/columns handle uneven edges.
 - **Layout templates** (Layout Matrix > Farm profile): **Export layout** saves your wings, block patterns, map positions and photo as a .imxlayout file. **Import** loads one into another farm or device.
 - **Farm Map** with the farm photo, wing positions, cell taps and corner editing.
-- Data format 17 (files from 1.2 and later open normally; update all devices before saving the shared file).
+- Data format 17 (unchanged in 1.5.2; files move freely between 1.5.0, 1.5.1 and 1.5.2 devices).
 
 ### What the layout tools do to your records (1.5.1)
 - **Fill a wing with blocks** and **Import a layout** always save a **restore point first** (Data File > Restore points).

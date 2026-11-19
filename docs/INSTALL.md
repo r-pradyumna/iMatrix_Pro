@@ -1,4 +1,4 @@
-## i-Matrix 1.5.1: install in 5 steps (free, no technical skills needed)
+## i-Matrix 1.5.2: install in 5 steps (free, no technical skills needed)
 
 - **Get a free hosting address.** Easiest: go to **app.netlify.com/drop**, sign in (free), and **drag the `app` folder** (not the whole pack) onto the page. You get a web address like https://your-name.netlify.app. (GitHub Pages and Azure Static Web Apps also work.)
 - **Open that address** on your phone or computer, once, with internet.
