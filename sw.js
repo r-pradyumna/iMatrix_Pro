@@ -1,7 +1,7 @@
 /* i-Matrix service worker. Cache-first app shell. VERSION is a content hash set at build time.
    Cross-origin requests (weather / location lookups) are never intercepted or cached. */
 'use strict';
-const VERSION = '1.5.3+d6d13c5d';
+const VERSION = '1.5.7+3db2f46d';
 const CACHE = 'imatrix-' + VERSION;
 const PRECACHE = [
   "./",
@@ -27,7 +27,7 @@ self.addEventListener('install', (event) => {
       try {
         const res = await fetch(new Request(url, { cache: 'reload' }));
         if (!res.ok) throw new Error('Precache failed: ' + url + ' ' + res.status);
-        if (optional && !/javascript/i.test(res.headers.get('content-type') || '')) return;   // e.g. a host that answers with the app page
+        if (optional && !/javascript/i.test(res.headers.get('content-type') || '')) return;
         await cache.put(url, res);
       } catch (e) {
         if (optional) return;
@@ -61,14 +61,6 @@ self.addEventListener('fetch', (event) => {
   if (url.origin !== self.location.origin) return;
   if (url.pathname.endsWith('/sw.js')) return;
   if (req.headers.has('range')) return;
-  if (url.pathname.endsWith('/farm-config.js')) {   /* deployment settings: network first (1.5 s limit), cache as fallback */
-    event.respondWith((async () => {
-      const cache = await caches.open(CACHE);
-      const res = await Promise.race([refresh(cache, req, req), new Promise((r) => setTimeout(() => r(null), 1500))]);
-      return res || (await cache.match(req, { ignoreSearch: true })) || new Response('window.IMX_CONFIG={master:null};', { headers: { 'Content-Type': 'text/javascript' } });
-    })());
-    return;
-  }
   if (req.mode === 'navigate') {
     event.respondWith((async () => {
       const cache = await caches.open(CACHE);

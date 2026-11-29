@@ -546,7 +546,7 @@
     <!-- SIDEBAR PANEL (LEFT) -->
     <header class="app-header" role="banner">
         <div class="app-logo" aria-hidden="true"><svg viewBox="0 0 512 512" aria-hidden="true" focusable="false"><defs><linearGradient id="lgG" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#4caf50"/><stop offset="1" stop-color="#1b5e20"/></linearGradient></defs><rect width="512" height="512" rx="112" fill="url(#lgG)"/><path d="M256 404V248" fill="none" stroke="#fff" stroke-width="26" stroke-linecap="round"/><path d="M256 262c0-86 56-142 150-142 0 96-56 152-150 142z" fill="#fff"/><path d="M256 312c0-62-40-98-118-98 0 72 40 106 118 98z" fill="#c8e6c9"/></svg></div>
-        <div><h1 class="app-brand-title">i-Matrix</h1><p class="app-brand-subtitle">Interactive Farm asset, Crop &amp; Harvest Management</p><p class="app-brand-credit">Creator - © Pradyumna R · <span id="brandVer">v1.5.3</span></p></div>
+        <div><h1 class="app-brand-title">i-Matrix</h1><p class="app-brand-subtitle">Interactive Farm asset, Crop &amp; Harvest Management</p><p class="app-brand-credit">Creator - © Pradyumna R · <span id="brandVer">v1.5.7</span></p></div>
         <div class="app-header-spacer"></div>
         <button type="button" id="headerBackupChip" class="status-chip" hidden aria-label="Backup reminder"></button>
     </header>
@@ -630,7 +630,16 @@
     <div class="section-card iv-form" id="ivFormCard" hidden>
       <div class="section-title">Log irrigation</div>
       <div class="v12-grid2">
-        <div class="v12-field"><label for="ivWing">Wing</label><select id="ivWing"></select></div>
+        <div class="v12-field" style="grid-column:1/-1"><label for="ivWingBtn">Wings (select one or more)</label>
+          <div class="ms" id="ivWing" data-ms>
+            <button type="button" class="ms-btn empty" id="ivWingBtn" aria-haspopup="true" aria-expanded="false" aria-controls="ivWingPop"><span class="ms-txt">Select wings&hellip;</span></button>
+            <div class="ms-pop" id="ivWingPop" role="group" aria-label="Choose wings" hidden>
+              <label class="ms-opt ms-all" hidden><input type="checkbox" data-ms-all><span class="ms-name">Select all wings</span></label>
+              <div class="ms-list"></div>
+              <div class="ms-foot"><button type="button" class="btn btn-secondary" data-ms-clear>Clear</button><button type="button" class="btn" data-ms-done>Done</button></div>
+            </div>
+          </div>
+          <div class="v12-muted ms-hint" id="ivWingHint" aria-live="polite"></div></div>
         <div class="v12-field"><label for="ivType">Entry type</label><select id="ivType"><option>Watered</option><option>Skipped</option></select></div>
         <div class="v12-field"><label for="ivDate">Date</label><input type="date" id="ivDate"></div>
         <div class="v12-field"><label for="ivTime">Time</label><input type="time" id="ivTime"></div>
@@ -3198,7 +3207,7 @@ input[type=time]{height:36px;min-height:36px;border:1px solid var(--stroke-subtl
     return;
   }
 
-  var APP_V = '1.5.3+d6d13c5d';
+  var APP_V = '1.5.7+3db2f46d';
   var FILE_NAME = 'iMatrix-Data' + (window.IMX_NS || '') + '.json', FORMAT = 1, MAX_SNAPS = 10;
   var LS_AT = 'iMatrix_savedAt' + (window.IMX_NS || ''), LS_META = 'iMatrix_meta' + (window.IMX_NS || '');
   var TYPES = [{ description: 'i-Matrix data (JSON)', accept: { 'application/json': ['.json'] } }];
@@ -4413,7 +4422,7 @@ window.iMatrixWeather = {
 
 /* ================= irrigation ================= */
 var IV_MAX = 5000;
-var iv = { open: {}, filter: { wing: '', from: '', to: '', limit: 25 }, today: '', form: null };
+var iv = { open: {}, filter: { wing: '', from: '', to: '', limit: 25 }, today: '', form: null, sel: [] };
 function ivData() { return farmState.irrigation; }
 function ivWings() { return farmState.wings || []; }
 function ivWingName(prefix) { var w = ivWings().filter(function (x) { return x.prefix === prefix; })[0]; return w ? w.name : prefix; }
@@ -4531,7 +4540,7 @@ function ivRender(bg) {
       Object.keys(keep).forEach(function (pfx) { var box = host.querySelector('[data-sched="' + pfx + '"]'); if (!box || box.hidden) return; Object.keys(keep[pfx]).forEach(function (k) { var el = box.querySelector('[data-f="' + k + '"]'); if (!el) return; if (el.type === 'checkbox') el.checked = !!keep[pfx][k]; else el.value = keep[pfx][k]; }); });
     }
   }
-  var sel = $('ivWing'); if (sel) { var pv = sel.value; sel.innerHTML = wings.map(function (w) { return '<option value="' + esc(w.prefix) + '">' + esc(w.name) + '</option>'; }).join('') + (wings.length > 1 ? '<option value="__ALL__">All wings</option>' : ''); if (pv && Array.prototype.some.call(sel.options, function (o) { return o.value === pv; })) sel.value = pv; }
+  ivMsSet(iv.sel);   // refresh the wing list; keep the wings that are still selected
   ivRenderLog(); ivDashRender(today); ivBadge(today);
   var hint = $('ivWxHint'); if (hint) {
     var f = window.iMatrixWeather && window.iMatrixWeather.forecast(), w0 = window.iMatrixWeather && window.iMatrixWeather.config(), txt = '';
@@ -4550,7 +4559,7 @@ function ivOpenForm(prefix, type) {
   var wings = ivWings(), p = wings.some(function (w) { return w.prefix === prefix; }) ? prefix : (wings[0] && wings[0].prefix) || '';
   var s = ivSchedule(p), lastAny = ivData().log.filter(function (e) { return e.type === 'Watered'; }).sort(function (a, b) { return ivKey(a) < ivKey(b) ? 1 : -1; })[0];
   card.hidden = false; $('ivErr').hidden = true; ivMsg('');
-  $('ivWing').value = p; $('ivType').value = type === 'Skipped' ? 'Skipped' : 'Watered';
+  ivMsClose(); ivMsSet(p ? [p] : []); $('ivType').value = type === 'Skipped' ? 'Skipped' : 'Watered';
   $('ivDate').value = iv.today || todayStr(); $('ivTime').value = nowHM();
   $('ivMin').value = type === 'Skipped' ? '' : s.minutes; $('ivLit').value = (type !== 'Skipped' && s.litres) ? s.litres : '';
   $('ivMethod').innerHTML = ivOptions(METHODS, s.method); $('ivSource').innerHTML = ivOptions(SOURCES, (lastAny && lastAny.source) || SOURCES[0]);
@@ -4558,32 +4567,105 @@ function ivOpenForm(prefix, type) {
   ivFormType();
   try { card.scrollIntoView({ block: 'nearest', behavior: 'smooth' }); $('ivMin').focus({ preventScroll: true }); } catch (e) {}
 }
+/* ---- 1.5.7: multi-select wing dropdown for "Log irrigation" ---- */
+function ivMsEls() { var r = $('ivWing'); return r ? { root: r, btn: $('ivWingBtn'), txt: r.querySelector('.ms-txt'), pop: $('ivWingPop'), list: r.querySelector('.ms-list'), all: r.querySelector('[data-ms-all]'), allRow: r.querySelector('.ms-all'), hint: $('ivWingHint') } : null; }
+function ivMsGet() { var set = {}; iv.sel.forEach(function (p) { set[p] = 1; }); return ivWings().map(function (w) { return w.prefix; }).filter(function (p) { return set[p]; }); }
+function ivMsSet(list) {
+  var valid = {}; ivWings().forEach(function (w) { valid[w.prefix] = 1; });
+  iv.sel = (list || []).filter(function (p, i, a) { return valid[p] && a.indexOf(p) === i; });
+  ivMsPaint();
+}
+function ivMsSummary(sel, total) {
+  if (!total) return 'No wings available';
+  if (!sel.length) return 'Select wings\u2026';
+  if (sel.length === total && total > 1) return 'All wings (' + total + ')';
+  if (sel.length <= 2) return sel.map(ivWingName).join(', ');
+  return sel.length + ' of ' + total + ' wings selected';
+}
+function ivMsPaint() {
+  var m = ivMsEls(); if (!m) return;
+  var wings = ivWings(), sig = wings.map(function (w) { return w.prefix + '\u0001' + w.name; }).join('\u0002');
+  if (m.list.getAttribute('data-sig') !== sig) {
+    m.list.innerHTML = wings.map(function (w) { return '<label class="ms-opt"><input type="checkbox" data-ms-opt value="' + esc(w.prefix) + '"><span class="ms-name">' + esc(w.name) + ' <small>(' + esc(w.prefix) + ')</small></span></label>'; }).join('');
+    m.list.setAttribute('data-sig', sig);
+  }
+  var sel = ivMsGet(), set = {}; sel.forEach(function (p) { set[p] = 1; });
+  Array.prototype.forEach.call(m.list.querySelectorAll('[data-ms-opt]'), function (cb) { cb.checked = !!set[cb.value]; });
+  m.allRow.hidden = wings.length < 2;
+  m.all.checked = wings.length > 0 && sel.length === wings.length;
+  m.all.indeterminate = sel.length > 0 && sel.length < wings.length;
+  m.txt.textContent = ivMsSummary(sel, wings.length);
+  m.btn.classList.toggle('empty', !sel.length);
+  m.btn.disabled = !wings.length;
+  if (sel.length) m.btn.removeAttribute('aria-invalid');
+  m.hint.textContent = sel.length > 1 ? 'A separate entry is saved for each of the ' + sel.length + ' selected wings. Minutes and litres are recorded for each wing.' : '';
+}
+function ivMsIsOpen() { var m = ivMsEls(); return !!m && !m.pop.hidden; }
+function ivMsOpen() {
+  var m = ivMsEls(); if (!m || m.btn.disabled) return;
+  m.pop.hidden = false; m.btn.setAttribute('aria-expanded', 'true');
+  try { m.pop.scrollIntoView({ block: 'nearest' }); } catch (e) {}
+}
+function ivMsClose() {
+  var m = ivMsEls(); if (!m) return;
+  m.pop.hidden = true; m.btn.setAttribute('aria-expanded', 'false');
+}
+function ivMsInit() {
+  var m = ivMsEls(); if (!m) return;
+  m.btn.addEventListener('click', function () { if (ivMsIsOpen()) ivMsClose(); else ivMsOpen(); });
+  m.pop.addEventListener('change', function (e) {
+    var t = e.target, e2 = $('ivErr');
+    if (t.hasAttribute('data-ms-all')) iv.sel = t.checked ? ivWings().map(function (w) { return w.prefix; }) : [];
+    else if (t.hasAttribute('data-ms-opt')) iv.sel = Array.prototype.filter.call(m.list.querySelectorAll('[data-ms-opt]'), function (cb) { return cb.checked; }).map(function (cb) { return cb.value; });
+    else return;
+    if (e2) e2.hidden = true;
+    ivMsPaint();
+  });
+  m.pop.addEventListener('click', function (e) {
+    if (e.target.closest('[data-ms-clear]')) { iv.sel = []; ivMsPaint(); }
+    else if (e.target.closest('[data-ms-done]')) { ivMsClose(); try { m.btn.focus(); } catch (x) {} }
+  });
+  document.addEventListener('pointerdown', function (e) { if (ivMsIsOpen() && !m.root.contains(e.target)) ivMsClose(); });
+  document.addEventListener('focusin', function (e) { if (ivMsIsOpen() && !m.root.contains(e.target)) ivMsClose(); });
+  m.root.addEventListener('keydown', function (e) {
+    var items = function () { return Array.prototype.filter.call(m.pop.querySelectorAll('[data-ms-all],[data-ms-opt]'), function (x) { return !(x.hasAttribute('data-ms-all') && m.allRow.hidden); }); };
+    if (e.key === 'Escape' && ivMsIsOpen()) { e.preventDefault(); e.stopPropagation(); ivMsClose(); try { m.btn.focus(); } catch (x) {} return; }
+    if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
+      if (e.target === m.btn) { e.preventDefault(); if (!ivMsIsOpen()) ivMsOpen(); var l0 = items(); if (l0.length) (e.key === 'ArrowDown' ? l0[0] : l0[l0.length - 1]).focus(); return; }
+      var list = items(); if (!list.length) return;
+      var i = list.indexOf(e.target); if (i < 0) return;
+      e.preventDefault(); var n = i + (e.key === 'ArrowDown' ? 1 : -1);
+      if (n < 0) { m.btn.focus(); return; }
+      if (n < list.length) list[n].focus();
+    }
+  });
+}
 function ivFormType() {
   var sk = $('ivType').value === 'Skipped';
   $('ivReasonWrap').hidden = !sk; $('ivWaterWrap').hidden = sk;
 }
 function ivSave() {
   var err = function (t) { var e = $('ivErr'); e.textContent = t; e.hidden = false; };
-  var date = $('ivDate').value, type = $('ivType').value, time = $('ivTime').value, wing = $('ivWing').value;
+  var date = $('ivDate').value, type = $('ivType').value, time = $('ivTime').value;
   var min = $('ivMin').value === '' ? 0 : Number($('ivMin').value), lit = $('ivLit').value === '' ? 0 : Number($('ivLit').value);
   if (!validDate(date)) return err('Choose a valid date.');
   if (dayNum(date) > dayNum(todayStr())) return err('The date can\u2019t be in the future.');
-  if (!wing) return err('Choose a wing.');
+  var targets = ivMsGet();
+  if (!targets.length) { var wb = $('ivWingBtn'); if (wb) { wb.setAttribute('aria-invalid', 'true'); try { wb.focus(); } catch (x) {} } return err('Choose at least one wing.'); }
   if (type === 'Watered') {
     if (!isFinite(min) || !isFinite(lit) || min < 0 || lit < 0 || min > 1440) return err('Minutes must be 0\u20131440 and litres can\u2019t be negative.');
     if (!(min > 0) && !(lit > 0)) return err('Enter the minutes watered, or the litres used.');
   }
-  var targets = wing === '__ALL__' ? ivWings().map(function (w) { return w.prefix; }) : [wing];
   var at = new Date().toISOString(), made = [];
   targets.forEach(function (pfx) {
     var e = { id: uid(), date: date, time: /^\d{2}:\d{2}$/.test(time) ? time : '', wing: pfx, type: type, minutes: type === 'Watered' ? Math.round(min) : 0, litres: type === 'Watered' ? Math.round(lit) : 0, method: type === 'Watered' ? $('ivMethod').value : '', source: type === 'Watered' ? $('ivSource').value : '', reason: type === 'Skipped' ? $('ivReason').value : '', notes: $('ivNotes').value.trim().slice(0, 300), loggedAt: at };
     ivData().log.push(e); made.push(e);
   });
   ivTrim();
-  var names = targets.map(ivWingName).join(', ');
+  var names = targets.map(ivWingName).join(', '), shortNames = targets.length > 3 ? targets.length + ' wings' : names;
   pushAuditLog(targets.length === 1 ? targets[0] : 'Irrigation', type === 'Watered' ? 'Watering Logged' : 'Watering Skipped', (type === 'Watered' ? (min ? min + ' min' : '') + (min && lit ? ', ' : '') + (lit ? lit + ' L' : '') : 'Skipped (' + $('ivReason').value + ')') + ' \u2014 ' + names + ' on ' + date + '.');
-  $('ivFormCard').hidden = true; ivRender();
-  ivMsg((type === 'Watered' ? 'Watering logged for ' : 'Skip recorded for ') + names + '.', '');
+  ivMsClose(); $('ivFormCard').hidden = true; ivRender();
+  ivMsg((type === 'Watered' ? 'Watering logged for ' : 'Skip recorded for ') + shortNames + '.', '');
 }
 function ivTrim() {
   var log = ivData().log; if (log.length <= IV_MAX) return;
@@ -4629,9 +4711,10 @@ function initIrrigation() {
   };
   root.addEventListener('click', handler);
   var dash = $('ivDashCard'); if (dash) dash.addEventListener('click', function (e) { var mb = e.target.closest('[data-ivmore]'); if (mb) { iv.dashMore = true; ivDashRender(iv.today || todayStr()); return; } var fb = e.target.closest('[data-ivf]'); if (fb) { iv.dashF = fb.getAttribute('data-ivf'); iv.dashMore = false; ivDashRender(iv.today || todayStr()); return; } var b = e.target.closest('[data-iv-open]'); if (b && window.iMatrixNav) window.iMatrixNav.open('irrigation'); else handler(e); });
+  ivMsInit();
   $('ivType').addEventListener('change', ivFormType);
   $('ivSave').addEventListener('click', ivSave);
-  $('ivCancel').addEventListener('click', function () { $('ivFormCard').hidden = true; });
+  $('ivCancel').addEventListener('click', function () { ivMsClose(); $('ivFormCard').hidden = true; });
   $('ivExport').addEventListener('click', exportIrrigationCSV);
   $('ivLogTop').addEventListener('click', function () { ivOpenForm(ivWings()[0] && ivWings()[0].prefix, 'Watered'); });
   ['ivFWing', 'ivFFrom', 'ivFTo'].forEach(function (id) { $(id).addEventListener('change', function () { iv.filter = { wing: $('ivFWing').value, from: $('ivFFrom').value, to: $('ivFTo').value, limit: 25 }; ivRenderLog(); }); });
@@ -4671,7 +4754,8 @@ function safeId(s){return String(s).replace(/[^A-Za-z0-9_-]/g,'_').slice(0,40)||
 /* ---- schema 16-17: farm profile, wing geometry, crop-price fix ---- */
 function normGeo(g){if(!isO(g)||!Array.isArray(g.q)||g.q.length!==4)return null;var q=g.q.map(function(p){return Array.isArray(p)&&fin(+p[0])&&fin(+p[1])?[+p[0],+p[1]]:null});if(q.indexOf(null)>=0)return null;return{q:q,tr:+!!g.tr,fr:+!!g.fr,fc:+!!g.fc}}
 function normUnits(u){u=isO(u)?u:{};var sp=+u.spacing;return{spacing:sp>0&&sp<1000?sp:4,unit:u.unit==='m'?'m':'ft'}}
-function normTpls(a){return(Array.isArray(a)?a:[]).map(function(t){if(!isO(t)||typeof t.id!=='string')return null;var r=Math.max(1,Math.min(30,Math.round(+t.rows)||0)),c=Math.max(1,Math.min(30,Math.round(+t.cols)||0));if(!+t.rows||!+t.cols)return null;var cells=[];for(var k=0;k<r*c;k++){var x=Array.isArray(t.cells)?t.cells[k]:null;cells.push({c:x&&typeof x.c==='string'?x.c.slice(0,60):'',i:x&&Array.isArray(x.i)?x.i.filter(function(v){return typeof v==='string'}).map(function(v){return v.slice(0,60)}).slice(0,5):[]})}return{id:safeId(t.id),name:String(t.name||'Block').slice(0,40),rows:r,cols:c,cells:cells}}).filter(Boolean).slice(0,20).map(function(t,i,arr){var id=t.id,k=1;while(arr.slice(0,i).some(function(x){return x.id===t.id}))t.id=id.slice(0,36)+'_'+(k++);return t})}
+var MAX_TPL=50;window.__imxNormTpls=function(a){return normTpls(a)};
+function normTpls(a){return(Array.isArray(a)?a:[]).map(function(t){if(!isO(t)||typeof t.id!=='string')return null;var r=Math.max(1,Math.min(30,Math.round(+t.rows)||0)),c=Math.max(1,Math.min(30,Math.round(+t.cols)||0));if(!+t.rows||!+t.cols)return null;var cells=[];for(var k=0;k<r*c;k++){var x=Array.isArray(t.cells)?t.cells[k]:null;cells.push({c:x&&typeof x.c==='string'?x.c.slice(0,60):'',i:x&&Array.isArray(x.i)?x.i.filter(function(v){return typeof v==='string'}).map(function(v){return v.slice(0,60)}).slice(0,5):[]})}return{id:safeId(t.id),name:String(t.name||'Block').slice(0,40),rows:r,cols:c,cells:cells}}).filter(Boolean).slice(0,MAX_TPL).map(function(t,i,arr){var id=t.id,k=1;while(arr.slice(0,i).some(function(x){return x.id===t.id}))t.id=id.slice(0,36)+'_'+(k++);return t})}
 function normSetup(s){s=isO(s)?s:{};var a=isO(s.ack)?s.ack:{};return{done:!!s.done,ack:{units:!!a.units,crops:!!a.crops,irr:!!a.irr,layout:!!a.layout}}}
 var pm=window.migrateState;window.migrateState=function(s){s=pm.apply(this,arguments);s.schemaVersion=SCHEMA;
  var f=isO(s.farm)?s.farm:{},m=isO(f.map)?f.map:{},img=okImg(m.image)?m.image:'';
@@ -4715,12 +4799,12 @@ function render(){if(!M.el||M.el.style.display==='none')return;var em=M.el.query
   h+='<polygon points="'+q.map(function(p){return p.join(',')}).join(' ')+'" fill="none" stroke="'+(on?'#ffeb3b':'#ff3b30')+'" stroke-width="'+(on?3.5:1.4)+'" vector-effect="non-scaling-stroke" style="pointer-events:none"/>';
   if(on||placed().length<=18||this.vbw<700)h+=T(cx,cy,w.name.replace(/\s*\(.*\)/,''),13)}.bind({vbw:M.vb.w}));
  var cw=farmState.wings.filter(function(w){return w.prefix===M.sel&&w.geo})[0];
- if(cw&&M.edit){cw.geo.q.forEach(function(p,k){h+='<circle class="fmh" data-k="'+k+'" cx="'+p[0]+'" cy="'+p[1]+'" r="'+10*s+'" fill="#ffeb3b" stroke="#000" stroke-width="'+1.5*s+'"/>'});
-  var q2=cw.geo.q,mx=(q2[0][0]+q2[1][0]+q2[2][0]+q2[3][0])/4,my=(q2[0][1]+q2[1][1]+q2[2][1]+q2[3][1])/4;h+='<circle class="fmh" data-k="m" cx="'+mx+'" cy="'+my+'" r="'+12*s+'" fill="#fff" stroke="#000" stroke-width="'+1.5*s+'"/>';
+ if(cw&&M.edit){cw.geo.q.forEach(function(p,k){h+='<circle class="fmh" data-k="'+k+'" cx="'+p[0]+'" cy="'+p[1]+'" r="'+hrad()*s+'" fill="#ffeb3b" stroke="#000" stroke-width="'+1.5*s+'"/>'});
+  h+=rotHandle(cw,s);var q2=cw.geo.q,mx=(q2[0][0]+q2[1][0]+q2[2][0]+q2[3][0])/4,my=(q2[0][1]+q2[1][1]+q2[2][1]+q2[3][1])/4;h+='<circle class="fmh" data-k="m" cx="'+mx+'" cy="'+my+'" r="'+(hrad()+2)*s+'" fill="#fff" stroke="#000" stroke-width="'+1.5*s+'"/>';
   var gl=[['R1\u00B7C1',0,0],['R1\u00B7Cn',0,1],['Rn\u00B7Cn',1,1],['Rn\u00B7C1',1,0]];gl.forEach(function(x){var e=P(cw,x[1],x[2]);h+=T(e[0],e[1]-16*s,x[0],11)})}
  if(m.image&&m.credit)h+='<text x="'+(M.vb.x+M.vb.w-6*s)+'" y="'+(M.vb.y+M.vb.w*d[1]/d[0]-6*s)+'" text-anchor="end" font-size="'+10*s+'" fill="#fff" fill-opacity=".85" style="pointer-events:none">'+esc(m.credit)+'</text>';
  h+='<text x="'+(M.vb.x+8*s)+'" y="'+(M.vb.y+22*s)+'" font-size="'+15*s+'" fill="#fff" stroke="#000" stroke-width="'+3*s+'" paint-order="stroke" font-weight="700" style="pointer-events:none">'+esc(F().name||'Farm map')+'  \u2191N</text>';
- M.svg.innerHTML=h;if(m.image){if(M.imgSrc!==m.image){M.imgSrc=m.image;M.imgOk=okImg(m.image)}if(M.imgOk){var im=document.createElementNS(NSV,'image');im.setAttribute('href',m.image);im.setAttribute('width',String(+d[0]||1600));im.setAttribute('height',String(+d[1]||1200));M.svg.insertBefore(im,M.svg.firstChild)}}legend()}
+ M.svg.innerHTML=h;if(m.image){if(M.imgSrc!==m.image){M.imgSrc=m.image;M.imgOk=okImg(m.image)}if(M.imgOk){var im=document.createElementNS(NSV,'image');im.setAttribute('href',m.image);im.setAttribute('width',String(+d[0]||1600));im.setAttribute('height',String(+d[1]||1200));M.svg.insertBefore(im,M.svg.firstChild)}}legend();rotUI()}
 function vbSet(){var d=dims();M.svg.setAttribute('viewBox',M.vb.x+' '+M.vb.y+' '+M.vb.w+' '+M.vb.w*d[1]/d[0])}
 function sc(){var m=M.svg.getScreenCTM();return m?1/m.a:1.5}
 function toSvg(x,y){var m=M.svg.getScreenCTM().inverse();return{x:m.a*x+m.c*y+m.e,y:m.b*x+m.d*y+m.f}}
@@ -4733,16 +4817,17 @@ function pick(p){var ws=placed().reverse();for(var a=0;a<ws.length;a++){var w=ws
 function ctl(){var w=farmState.wings.filter(function(x){return x.prefix===M.sel})[0],s=M.el.querySelector('.fm-sel');
  s.innerHTML=farmState.wings.map(function(x){return'<option value="'+esc(x.prefix)+'"'+(x.prefix===M.sel?' selected':'')+'>'+esc(x.name)+(x.geo?'':' (not placed)')+'</option>'}).join('');
  var o=M.el.querySelector('.fm-ori');o.style.display=M.edit&&w?'':'none';if(w){var g=w.geo||{};['tr','fr','fc'].forEach(function(k){o.querySelector('[data-o="'+k+'"]').checked=!!g[k]});o.querySelector('.fm-place').style.display=w.geo?'none':''}
- M.el.querySelector('.fm-edit').classList.toggle('active',M.edit);M.el.classList.toggle('fm-edit-on',!!M.edit)}
+ M.el.querySelector('.fm-edit').classList.toggle('active',M.edit);M.el.classList.toggle('fm-edit-on',!!M.edit);rotUI()}
 function auditL(a,d){try{pushAuditLog('Farm Map',a,d)}catch(e){}}
 function changed(){saveToCache();render()}
 function build(){var card=document.querySelector('.matrix-card');if(!card||M.el)return;
  var seg=document.createElement('div');seg.className='mode-seg';seg.id='viewSeg';seg.style.margin='6px 0';seg.innerHTML='<button type="button" data-v="grid" aria-pressed="true">Grid</button><button type="button" data-v="map" aria-pressed="false">Farm Map</button>';
  var h=card.querySelector('.section-title');h.parentNode.insertBefore(seg,h.nextSibling);
  var el=document.createElement('div');el.id='farmMapView';el.style.display='none';
- el.innerHTML='<style>#farmMapView .fm-bar{display:flex;flex-wrap:wrap;gap:6px 10px;align-items:center;margin:6px 0;font-size:var(--font-base,14px)}#farmMapView .fm-bar label{display:flex;gap:4px;align-items:center}#farmMapView .fm-leg{display:flex;flex-wrap:wrap;gap:4px 12px;font-size:12px;margin:4px 0}#farmMapView .fm-leg i{display:inline-block;width:11px;height:11px;border-radius:3px;margin-right:4px;vertical-align:-1px}#farmMapView .fm-box{position:relative;background:#263238;border-radius:8px;overflow:hidden;height:min(64vh,760px);min-height:320px}#farmMapView svg{width:100%;height:100%;display:block;touch-action:pan-x pan-y;cursor:grab}#farmMapView.fm-edit-on svg,#farmMapView.fm-hand svg{touch-action:none}#farmMapView .fm-z button.on{background:#ffeb3b}#farmMapView .fm-hint{position:absolute;left:50%;bottom:10px;transform:translateX(-50%);background:rgba(0,0,0,.72);color:#fff;padding:6px 12px;border-radius:14px;font-size:12px;pointer-events:none;opacity:0;transition:opacity .2s;white-space:nowrap}#farmMapView .fm-hint.show{opacity:1}#farmMapView .fm-z{position:absolute;right:8px;top:8px;display:flex;flex-direction:column;gap:6px}#farmMapView .fm-z button{width:36px;height:36px;font-size:18px;border:1px solid #ccc;border-radius:8px;background:#fff;cursor:pointer}#farmMapView .fmh{cursor:move}#farmMapView .active{outline:3px solid #ffeb3b}#farmMapView .fm-msg{font-size:12.5px;color:#666;margin:4px 0}</style>'+
+ el.innerHTML='<style>#farmMapView .fm-bar{display:flex;flex-wrap:wrap;gap:6px 10px;align-items:center;margin:6px 0;font-size:var(--font-base,14px)}#farmMapView .fm-bar label{display:flex;gap:4px;align-items:center}#farmMapView .fm-leg{display:flex;flex-wrap:wrap;gap:4px 12px;font-size:12px;margin:4px 0}#farmMapView .fm-leg i{display:inline-block;width:11px;height:11px;border-radius:3px;margin-right:4px;vertical-align:-1px}#farmMapView .fm-box{position:relative;background:#263238;border-radius:8px;overflow:hidden;height:min(64vh,760px);height:min(64dvh,760px);min-height:320px}#farmMapView svg{width:100%;height:100%;display:block;touch-action:pan-x pan-y;cursor:grab}#farmMapView.fm-edit-on svg,#farmMapView.fm-hand svg{touch-action:none}#farmMapView .fm-z button.on{background:#ffeb3b}#farmMapView .fm-hint{position:absolute;left:50%;bottom:10px;transform:translateX(-50%);background:rgba(0,0,0,.72);color:#fff;padding:6px 12px;border-radius:14px;font-size:12px;pointer-events:none;opacity:0;transition:opacity .2s;white-space:nowrap}#farmMapView .fm-hint.show{opacity:1}#farmMapView .fm-z{position:absolute;right:8px;top:8px;display:flex;flex-direction:column;gap:6px}#farmMapView .fm-z button{width:36px;height:36px;font-size:18px;border:1px solid #ccc;border-radius:8px;background:#fff;cursor:pointer}#farmMapView .fmh{cursor:move}#farmMapView .active{outline:3px solid #ffeb3b}#farmMapView .fm-msg{font-size:12.5px;color:#666;margin:4px 0}</style>'+
  '<div class="fm-bar"><label>Color by <select class="fm-mode"><option value="crop">Crop</option><option value="health">Health</option><option value="fu">Follow-up due</option></select></label><button type="button" class="btn btn-secondary fm-edit" style="width:auto">\u270F\uFE0F Edit layout</button><label>Wing <select class="fm-sel"></select></label><span class="fm-ori" style="display:none"><label><input type="checkbox" data-o="tr">Swap rows\u2194columns</label> <label><input type="checkbox" data-o="fr">Reverse rows</label> <label><input type="checkbox" data-o="fc">Reverse columns</label> <button type="button" class="btn fm-place" style="width:auto">Place on map</button></span></div>'+
- '<div class="fm-leg"></div><div class="fm-box"><svg preserveAspectRatio="xMidYMid meet"></svg><div class="fm-empty" style="display:none;position:absolute;inset:0;align-items:center;justify-content:center;text-align:center;padding:20px;color:#fff;background:rgba(0,0,0,.4)"><div style="max-width:430px"><b style="font-size:16px">The farm map is not set up yet</b><p style="font-size:13px">Upload your farm photo (Layout Matrix → Farm profile) and place each wing, or import a layout template.</p><button type="button" class="btn fm-imp" style="width:auto">Import a layout template\u2026</button></div></div><div class="fm-z"><button type="button" data-z="1.4">+</button><button type="button" data-z="0.71">\u2212</button><button type="button" data-z="0">\u2302</button><button type="button" data-hand title="Drag the map with one finger" aria-label="Drag the map with one finger" aria-pressed="false">\u2725</button></div><div class="fm-hint">Hold Ctrl (or \u2318) and scroll to zoom</div></div><div class="fm-msg"></div>';
+ '<div class="fm-rot" style="display:none" role="group" aria-label="Rotate the selected wing"><b class="fm-rot-t">Rotate</b><button type="button" class="btn btn-secondary" data-rot="-90" title="Turn 90 degrees anticlockwise" aria-label="Turn 90 degrees anticlockwise">\u21BA 90\u00B0</button><button type="button" class="btn btn-secondary" data-rot="-5" aria-label="Turn 5 degrees anticlockwise">\u22125\u00B0</button><button type="button" class="btn btn-secondary" data-rot="-1" aria-label="Turn 1 degree anticlockwise">\u22121\u00B0</button><label class="fm-rot-n">Angle <input type="number" class="fm-rot-in" min="-180" max="180" step="0.5" inputmode="decimal" aria-label="Wing angle in degrees"> \u00B0</label><button type="button" class="btn btn-secondary" data-rot="1" aria-label="Turn 1 degree clockwise">+1\u00B0</button><button type="button" class="btn btn-secondary" data-rot="5" aria-label="Turn 5 degrees clockwise">+5\u00B0</button><button type="button" class="btn btn-secondary" data-rot="90" title="Turn 90 degrees clockwise" aria-label="Turn 90 degrees clockwise">\u21BB 90\u00B0</button><input type="range" class="fm-rot-sl" min="-180" max="180" step="1" aria-label="Rotate the wing"><span class="fm-rot-h">Tip: drag the blue \u21BB handle on the map to turn the wing. Hold Shift to snap to 5\u00B0. Positive angles turn clockwise.</span></div>'+
+ '<div class="fm-leg"></div><div class="fm-box"><svg preserveAspectRatio="xMidYMid meet"></svg><div class="fm-empty" style="display:none;position:absolute;inset:0;align-items:center;justify-content:center;text-align:center;padding:20px;color:#fff;background:rgba(0,0,0,.4)"><div style="max-width:430px"><b style="font-size:16px">The farm map is not set up yet</b><p style="font-size:13px">Import a farm data file or layout template, or upload your farm photo (Layout Matrix → Farm profile) and place each wing.</p><button type="button" class="btn fm-imp" style="width:auto">Import a farm or layout file\u2026</button></div></div><div class="fm-z"><button type="button" data-z="1.4">+</button><button type="button" data-z="0.71">\u2212</button><button type="button" data-z="0">\u2302</button><button type="button" data-hand title="Drag the map with one finger" aria-label="Drag the map with one finger" aria-pressed="false">\u2725</button></div><div class="fm-hint">Hold Ctrl (or \u2318) and scroll to zoom</div></div><div class="fm-msg"></div>';
  var gc0=$('wingsGridContainer');gc0.parentNode.insertBefore(el,gc0);M.el=el;M.svg=el.querySelector('svg');M.vb={x:0,y:0,w:1600};
  function setView(v,save){var gc=$('wingsGridContainer'),hide=[$('wingLayoutSelector'),$('nodeSearchBox')].map(function(x){return x&&x.closest('.flex-group')});
   seg.querySelectorAll('button').forEach(function(x){x.setAttribute('aria-pressed',String(x.getAttribute('data-v')===v))});
@@ -4753,24 +4838,25 @@ function build(){var card=document.querySelector('.matrix-card');if(!card||M.el)
  
  el.querySelector('.fm-mode').onchange=function(e){M.mode=e.target.value;render()};
  el.querySelector('.fm-sel').onchange=function(e){M.sel=e.target.value;ctl();render()};
- el.querySelector('.fm-edit').onclick=function(){if(!M.edit&&!requireOwnerMode('Editing the farm map layout'))return;M.edit=!M.edit;if(!M.edit)saveToCache();ctl();msg();render()};
+ el.querySelector('.fm-edit').onclick=function(){if(!M.edit&&!requireOwnerMode('Editing the farm map layout'))return;M.edit=!M.edit;if(M.edit&&!M.sel){var f0=placed()[0]||farmState.wings[0];if(f0)M.sel=f0.prefix}if(!M.edit)saveToCache();ctl();msg();render()};
  el.querySelector('.fm-ori').onchange=function(e){var w=farmState.wings.filter(function(x){return x.prefix===M.sel})[0],k=e.target.getAttribute('data-o');if(!w||!w.geo||!k)return;w.geo[k]=+e.target.checked;changed()};
  el.querySelector('.fm-place').onclick=function(){var w=farmState.wings.filter(function(x){return x.prefix===M.sel})[0];if(!w)return;var d=dims(),c={x:M.vb.x+M.vb.w/2,y:M.vb.y+M.vb.w*d[1]/d[0]/2},ww=Math.max(80,M.vb.w/5),hh=ww*.7;w.geo={q:[[c.x-ww/2,c.y-hh/2],[c.x+ww/2,c.y-hh/2],[c.x+ww/2,c.y+hh/2],[c.x-ww/2,c.y+hh/2]],tr:0,fr:0,fc:0};auditL('Wing Placed',w.name+' placed on the farm map');ctl();changed()};
  el.querySelectorAll('[data-z]').forEach(function(b){b.onclick=function(){var k=+b.getAttribute('data-z'),r=M.svg.getBoundingClientRect();k?zoomAt(r.left+r.width/2,r.top+r.height/2,1/k):fit()}});
-  el.querySelector('[data-hand]').onclick=function(){var on=!el.classList.contains('fm-hand');el.classList.toggle('fm-hand',on);this.classList.toggle('on',on);this.setAttribute('aria-pressed',String(on))};
+  wireRot(el);
+   el.querySelector('[data-hand]').onclick=function(){var on=!el.classList.contains('fm-hand');el.classList.toggle('fm-hand',on);this.classList.toggle('on',on);this.setAttribute('aria-pressed',String(on))};
  M.svg.addEventListener('wheel',function(e){if(!(e.ctrlKey||e.metaKey)){var hh=M.el.querySelector('.fm-hint');if(hh&&Date.now()-(M.hintAt||0)>6000){M.hintAt=Date.now();hh.classList.add('show');setTimeout(function(){hh.classList.remove('show')},1600)}return}e.preventDefault();zoomAt(e.clientX,e.clientY,Math.max(.5,Math.min(2,Math.exp(e.deltaY*.0025))))},{passive:false});
- M.svg.addEventListener('pointerdown',function(e){M.svg.setPointerCapture(e.pointerId);M.ptr[e.pointerId]={x:e.clientX,y:e.clientY};M.moved=0;M.last={x:e.clientX,y:e.clientY};var k=e.target.getAttribute&&e.target.getAttribute('data-k');M.drag=(M.edit&&k!==null&&k!==undefined)?{k:k}:null;var ids=Object.keys(M.ptr);if(ids.length===2){var a=M.ptr[ids[0]],b=M.ptr[ids[1]];M.pd0=Math.hypot(a.x-b.x,a.y-b.y);M.drag=null}});
+ M.svg.addEventListener('pointerdown',function(e){M.svg.setPointerCapture(e.pointerId);M.ptr[e.pointerId]={x:e.clientX,y:e.clientY};M.moved=0;M.last={x:e.clientX,y:e.clientY};var k=e.target.getAttribute&&e.target.getAttribute('data-k');M.drag=(M.edit&&k!==null&&k!==undefined)?{k:k}:null;if(M.drag&&M.drag.k==='r')rotStart(e);var ids=Object.keys(M.ptr);if(ids.length===2){var a=M.ptr[ids[0]],b=M.ptr[ids[1]];M.pd0=Math.hypot(a.x-b.x,a.y-b.y);M.drag=null}});
  M.svg.addEventListener('pointermove',function(e){if(!M.ptr[e.pointerId])return;M.ptr[e.pointerId]={x:e.clientX,y:e.clientY};var ids=Object.keys(M.ptr);
   if(ids.length===2){var a=M.ptr[ids[0]],b=M.ptr[ids[1]],dd=Math.hypot(a.x-b.x,a.y-b.y);if(M.pd0){zoomAt((a.x+b.x)/2,(a.y+b.y)/2,M.pd0/dd);M.pd0=dd}M.moved=9;return}
   var dx=e.clientX-M.last.x,dy=e.clientY-M.last.y;M.moved+=Math.abs(dx)+Math.abs(dy);
-  if(M.drag){var w=farmState.wings.filter(function(x){return x.prefix===M.sel})[0];if(!w||!w.geo)return;var p=toSvg(e.clientX,e.clientY);if(M.drag.k==='m'){var q=toSvg(M.last.x,M.last.y);w.geo.q.forEach(function(c){c[0]+=p.x-q.x;c[1]+=p.y-q.y})}else w.geo.q[+M.drag.k]=[p.x,p.y];M.last={x:e.clientX,y:e.clientY};render();return}
+  if(M.drag){if(M.drag.k==='r'){rotDrag(e);M.last={x:e.clientX,y:e.clientY};return}var w=farmState.wings.filter(function(x){return x.prefix===M.sel})[0];if(!w||!w.geo)return;var p=toSvg(e.clientX,e.clientY);if(M.drag.k==='m'){var q=toSvg(M.last.x,M.last.y);w.geo.q.forEach(function(c){c[0]+=p.x-q.x;c[1]+=p.y-q.y})}else w.geo.q[+M.drag.k]=[p.x,p.y];M.last={x:e.clientX,y:e.clientY};render();return}
   if(M.moved>5&&(e.pointerType!=='touch'||M.el.classList.contains('fm-hand')||M.edit)){var m=M.svg.getScreenCTM();M.vb.x-=dx/m.a;M.vb.y-=dy/m.d;M.last={x:e.clientX,y:e.clientY};vbSet();render()}});
- M.svg.addEventListener('pointerup',function(e){var one=Object.keys(M.ptr).length===1&&M.moved<6&&!M.drag,wasDrag=!!M.drag;delete M.ptr[e.pointerId];if(Object.keys(M.ptr).length<2)M.pd0=0;M.drag=null;if(wasDrag){changed();return}if(!one)return;
+ M.svg.addEventListener('pointerup',function(e){var one=Object.keys(M.ptr).length===1&&M.moved<6&&!M.drag,wasDrag=!!M.drag;delete M.ptr[e.pointerId];if(Object.keys(M.ptr).length<2)M.pd0=0;M.drag=null;if(wasDrag){if(M.rbase){var rw=selW();if(rw)rotDone(rw,'turned by dragging the handle');M.rbase=null;return}changed();return}if(!one)return;
   var h=pick(toSvg(e.clientX,e.clientY));if(!h){return}M.sel=h.w.prefix;ctl();if(h.id&&!M.edit){try{cellTap(h.id,e)}catch(x){console.warn(x)}setTimeout(render,60)}else render()});
  M.svg.addEventListener('pointercancel',function(e){delete M.ptr[e.pointerId];if(Object.keys(M.ptr).length<2)M.pd0=0;M.drag=null});
   ['refreshCell','rebuildGrids'].forEach(function(n){var o=window[n];if(typeof o!=='function')return;window[n]=function(){var r=o.apply(this,arguments);clearTimeout(M.t);M.t=setTimeout(render,80);return r}});
  window.addEventListener('resize',render)}
-function msg(){M.el.querySelector('.fm-msg').textContent=M.edit?'Edit: select a wing, drag the yellow corners to fit it, \u2725 moves it. Press Edit layout again to finish.':(placed().length?'Tap a cell: it behaves like the grid (Inspect / Quick health / Bulk edit). Drag to pan, scroll or pinch to zoom.':'No wings are placed yet. Add a farm photo in Layout Matrix, then Edit layout and place each wing, or apply a starter layout.')}
+function msg(){M.el.querySelector('.fm-msg').textContent=M.edit?'Edit: select a wing, drag the yellow corners to fit it, \u2725 moves it, and the blue handle or the Rotate buttons turn it to match the map. Press Edit layout again to finish.':(placed().length?'Tap a cell: it behaves like the grid (Inspect / Quick health / Bulk edit). Drag to pan, scroll or pinch to zoom.':'No wings are placed yet. Add a farm photo in Layout Matrix, then Edit layout and place each wing, or apply a starter layout.')}
 function autoView(){if(!M.setView||M.userSet)return;var pv=null;try{pv=localStorage.getItem('imxView')}catch(e){}var v=pv||(placed().length?'map':'grid');if(M.view!==v)M.setView(v)}
 /* ---- farm profile card (Layout Matrix panel) ---- */
 function profile(){var pan=document.querySelector('.drawer-panel[data-panel="layout"]');if(!pan||$('farmProfileCard'))return;var c=document.createElement('div');c.className='section-card';c.id='farmProfileCard';
@@ -4786,17 +4872,42 @@ function refreshProfile(){if(!$('fpName'))return;$('fpName').value=F().name;$('f
 function setPhoto(src,credit,say){var im=new Image();im.onload=function(){var s=Math.min(1,1600/Math.max(im.width,im.height)),w=Math.round(im.width*s),h=Math.round(im.height*s),cv=document.createElement('canvas');cv.width=w;cv.height=h;cv.getContext('2d').drawImage(im,0,0,w,h);var u=cv.toDataURL('image/jpeg',.8),m=F().map;
   if(m.image&&m.w&&m.h)placed().forEach(function(x){x.geo.q.forEach(function(p){p[0]*=w/m.w;p[1]*=h/m.h})});
   F().map={image:u,w:w,h:h,credit:credit||''};say('Photo saved ('+Math.round(u.length/1024)+' KB).');auditL('Farm Profile','Farm map photo updated');changed();fit()};im.onerror=function(){say('That image could not be read.')};im.src=src}
-/* ---- boot ---- */
+  /* ---- 1.5.6: rotate the selected wing so it lines up with the map ---- */
+  function hrad(){return window.matchMedia&&matchMedia('(pointer:coarse)').matches?15:10}
+  function cen(g){var q=g.q;return[(q[0][0]+q[1][0]+q[2][0]+q[3][0])/4,(q[0][1]+q[1][1]+q[2][1]+q[3][1])/4]}
+  function angOf(w){var q=w.geo.q;return Math.atan2(q[1][1]-q[0][1],q[1][0]-q[0][0])*180/Math.PI}
+  function normA(a){a=((a+180)%360+360)%360-180;return a===-180?180:a}
+  function rotQ(q,c,deg){var r=deg*Math.PI/180,co=Math.cos(r),si=Math.sin(r);return q.map(function(p){var x=p[0]-c[0],y=p[1]-c[1];return[c[0]+x*co-y*si,c[1]+x*si+y*co]})}
+  function selW(){return farmState.wings.filter(function(x){return x.prefix===M.sel&&x.geo})[0]}
+  function r1(n){return Math.round(n*10)/10}
+  function rotNow(deg){var w=selW();if(!w||!isFinite(deg))return false;w.geo.q=rotQ(w.geo.q,cen(w.geo),deg);return true}
+  function rotDone(w,note){auditL('Wing Rotated',w.name+' '+note+' (now at '+r1(normA(angOf(w)))+'\u00B0 from the horizontal)');changed()}
+  function rotateBy(deg){var w=selW();if(!w||!rotNow(deg))return;rotDone(w,'turned '+(deg>=0?'+':'')+r1(deg)+'\u00B0')}
+  function setAngle(a){var w=selW();if(!w||!isFinite(a))return;var d=normA(a)-normA(angOf(w));if(Math.abs(d)<1e-9){rotUI();return}rotNow(d);rotDone(w,'set to '+r1(normA(a))+'\u00B0')}
+  function rotHandle(w,s){var q=w.geo.q,c=cen(w.geo),mx=(q[0][0]+q[1][0])/2,my=(q[0][1]+q[1][1])/2,dx=mx-c[0],dy=my-c[1],L=Math.hypot(dx,dy);if(!(L>0))return'';var off=(hrad()+22)*s,hx=mx+dx/L*off,hy=my+dy/L*off,r=(hrad()+3)*s;
+   return'<line x1="'+mx+'" y1="'+my+'" x2="'+hx+'" y2="'+hy+'" stroke="#1e88e5" stroke-width="'+2.5*s+'" style="pointer-events:none"/><circle class="fmh fmr" data-k="r" cx="'+hx+'" cy="'+hy+'" r="'+r+'" fill="#1e88e5" stroke="#fff" stroke-width="'+2*s+'"/><text x="'+hx+'" y="'+(hy+r*0.42)+'" text-anchor="middle" font-size="'+r*1.3+'" fill="#fff" style="pointer-events:none;font-weight:700">\u21BB</text>'}
+  function rotStart(e){var w=selW();if(!w)return;var c=cen(w.geo),p=toSvg(e.clientX,e.clientY);M.rbase={q:JSON.parse(JSON.stringify(w.geo.q)),c:c,a0:Math.atan2(p.y-c[1],p.x-c[0]),ang0:angOf(w)}}
+  function rotDrag(e){var w=selW(),B=M.rbase;if(!w||!B)return;var p=toSvg(e.clientX,e.clientY),d=(Math.atan2(p.y-B.c[1],p.x-B.c[0])-B.a0)*180/Math.PI;if(e.shiftKey)d=Math.round((B.ang0+d)/5)*5-B.ang0;w.geo.q=rotQ(B.q,B.c,d);render()}
+  function rotUI(){var row=M.el&&M.el.querySelector('.fm-rot');if(!row)return;var w=selW(),on=!!(M.edit&&w);row.style.display=on?'':'none';if(!on)return;var a=r1(normA(angOf(w))),inp=row.querySelector('.fm-rot-in'),sl=row.querySelector('.fm-rot-sl');if(document.activeElement!==inp)inp.value=a;if(document.activeElement!==sl)sl.value=Math.round(a)}
+  function wireRot(el){var row=el.querySelector('.fm-rot');if(!row)return;
+   row.addEventListener('click',function(e){var b=e.target.closest('[data-rot]');if(!b)return;rotateBy(+b.getAttribute('data-rot'))});
+   var inp=row.querySelector('.fm-rot-in'),sl=row.querySelector('.fm-rot-sl');
+   inp.addEventListener('change',function(){var v=parseFloat(inp.value);if(isFinite(v))setAngle(v);else rotUI()});
+   inp.addEventListener('keydown',function(e){if(e.key==='Enter'){e.preventDefault();inp.blur()}});
+   sl.addEventListener('input',function(){var w=selW();if(!w)return;var d=normA(+sl.value)-normA(angOf(w));if(rotNow(d)){inp.value=r1(normA(angOf(w)));render()}});
+   sl.addEventListener('change',function(){var w=selW();if(w)rotDone(w,'turned with the slider')})}
+
+  /* ---- boot ---- */
 var sy=window.syncInputsFromState;if(typeof sy==='function')window.syncInputsFromState=function(){var r=sy.apply(this,arguments);try{applyName();refreshProfile();autoView();render()}catch(e){}return r};
 function init(){try{build();profile();applyName();refreshProfile();autoView()}catch(e){console.warn('Farm map init',e)}}
 if(document.readyState==='complete')setTimeout(init,0);else window.addEventListener('load',function(){setTimeout(init,0)},{once:true});
-window.iMatrixMap={render:render,polys:function(){var o=[];placed().forEach(function(w){cellsOf(w).forEach(function(c){o.push([c.id,c.q])})});return o},state:M};
+window.iMatrixMap={rotate:function(d){return rotateBy(d)},angle:function(){var w=selW();return w?normA(angOf(w)):null},setAngle:setAngle,render:render,polys:function(){var o=[];placed().forEach(function(w){cellsOf(w).forEach(function(c){o.push([c.id,c.q])})});return o},state:M};
 })();
 </script>
 
 <script id="app-v14-js">
 (function(){'use strict';
-var $=function(i){return document.getElementById(i)},tab='list',D=null,pt={c:'',i:'',on:false};
+var $=function(i){return document.getElementById(i)},tab='list',D=null,pt={c:'',i:'',on:false},MAX_TPL=50,draftBase='';
 function F(){var f=farmState.farm=farmState.farm||{};f.setup=f.setup||{done:false,ack:{}};f.setup.ack=f.setup.ack||{};f.units=f.units||{spacing:4,unit:'ft'};f.templates=f.templates||[];return f}
 function esc(t){return String(t).replace(/[&<>"]/g,function(c){return{'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]})}
 function crops(){return farmState.cropVarieties&&farmState.cropVarieties.length?farmState.cropVarieties:(typeof standardCropAverages!=='undefined'?Object.keys(standardCropAverages):[])}
@@ -4813,18 +4924,18 @@ function gridHtml(){var h='<div id="mdGrid" style="display:grid;grid-template-co
 function opts(a,sel,blank){return(blank!==undefined?'<option value="">'+blank+'</option>':'')+a.map(function(x){return'<option value="'+esc(x)+'"'+(x===sel?' selected':'')+'>'+esc(x)+'</option>'}).join('')}
 function designer(){var pan=document.querySelector('.drawer-panel[data-panel="layout"]');if(!pan||$('designerCard'))return;var c=document.createElement('div');c.className='section-card';c.id='designerCard';
  var ref=$('farmProfileCard');pan.insertBefore(c,ref?ref.nextSibling:pan.firstChild);drawDesigner()}
-function drawDesigner(){var c=$('designerCard');if(!c)return;var kp=$('mfW')?{w:$('mfW').value,t:$('mfT').value,a:$('mfA').value,d:$('mfD').value,ec:$('mfEC').value,er:$('mfER').value,u:$('mfU').checked}:null;var f=F(),T=f.templates;if(!D)D=T.length?JSON.parse(JSON.stringify(T[0])):newT();var cs=crops();if(!pt.c)pt.c=cs[0]||'';var ws=farmState.wings;
+function drawDesigner(){var c=$('designerCard');if(!c)return;var kp=$('mfW')?{w:$('mfW').value,t:$('mfT').value,a:$('mfA').value,d:$('mfD').value,ec:$('mfEC').value,er:$('mfER').value,u:$('mfU').checked}:null;var f=F(),T=f.templates;if(!D){D=T.length?JSON.parse(JSON.stringify(T[0])):newT();draftBase=sigT(D)}var cs=crops();if(!pt.c)pt.c=cs[0]||'';var ws=farmState.wings;
  c.innerHTML='<div class="section-title">Matrix Designer (block pattern)</div><div style="font-size:12.5px;color:#666;margin-bottom:6px">Design ONE block (for example 9 \u00D7 9 plants). The app repeats it across your wings, so you never fill nodes by hand.</div>'+
- '<div class="row" style="display:flex;flex-wrap:wrap;gap:8px;align-items:end"><label>Template<br><select id="mdSel">'+T.map(function(t){return'<option value="'+esc(t.id)+'"'+(t.id===D.id?' selected':'')+'>'+esc(t.name)+'</option>'}).join('')+(T.some(function(t){return t.id===D.id})?'':'<option value="'+esc(D.id)+'" selected>'+esc(D.name)+' (unsaved)</option>')+'</select></label><button type="button" class="btn btn-secondary" id="mdNew" style="width:auto">New</button><button type="button" class="btn btn-secondary" id="mdDel" style="width:auto">Delete</button></div>'+
+ '<div class="row" style="display:flex;flex-wrap:wrap;gap:8px;align-items:end"><label>Template<br><select id="mdSel">'+T.map(function(t){return'<option value="'+esc(t.id)+'"'+(t.id===D.id?' selected':'')+'>'+esc(t.name)+'</option>'}).join('')+(T.some(function(t){return t.id===D.id})?'':'<option value="'+esc(D.id)+'" selected>'+esc(D.name)+' (unsaved)</option>')+'</select></label><button type="button" class="btn btn-secondary" id="mdNew" style="width:auto">New</button><button type="button" class="btn btn-secondary" id="mdDel" style="width:auto">Delete</button></div>'+'<div id="mdCount" class="md-count">'+countTxt()+'</div>'+
  '<div style="display:flex;flex-wrap:wrap;gap:8px;margin:8px 0"><label>Name<br><input type="text" id="mdName" maxlength="40" value="'+esc(D.name)+'" style="width:130px"></label><label>Rows<br><input type="number" id="mdR" min="1" max="30" value="'+D.rows+'" style="width:64px"></label><label>Columns<br><input type="number" id="mdC" min="1" max="30" value="'+D.cols+'" style="width:64px"></label><label>Spacing<br><input type="number" id="mdSp" min="0.1" step="0.1" value="'+f.units.spacing+'" style="width:70px"></label><label>Unit<br><select id="mdUn"><option value="ft"'+(f.units.unit==='ft'?' selected':'')+'>feet</option><option value="m"'+(f.units.unit==='m'?' selected':'')+'>metres</option></select></label></div><div id="mdSize" style="font-size:12.5px;color:#666">'+sizeTxt(D)+'</div>'+
  '<div style="display:flex;flex-wrap:wrap;gap:8px;margin:8px 0;align-items:end"><label>Paint crop<br><select id="mdCrop">'+opts(cs,pt.c)+'</select></label><label>+ intercrop<br><select id="mdIc">'+opts(ics(),pt.i,'none')+'</select></label><button type="button" class="btn btn-secondary" data-pre="all" style="width:auto">Fill all</button><button type="button" class="btn btn-secondary" data-pre="rows" style="width:auto">Every other row</button><button type="button" class="btn btn-secondary" data-pre="cc" style="width:auto">Corners + centre</button><button type="button" class="btn btn-secondary" data-pre="clr" style="width:auto">Clear</button></div>'+gridHtml()+
- '<button type="button" class="btn" id="mdSave" style="width:auto">Save template</button>'+
+ '<div class="md-actions"><button type="button" class="btn" id="mdSave" style="width:auto">Save template</button><span id="mdDirty" class="md-dirty" role="status" aria-live="polite">'+(draftDirty()?'\u25CF Unsaved changes':'')+'</span></div><div class="md-actions"><button type="button" class="btn btn-secondary" id="mdExp" style="width:auto" title="Save all your block patterns to a file">Export templates\u2026</button><button type="button" class="btn btn-secondary" id="mdImp" style="width:auto" title="Add block patterns from a file">Import templates\u2026</button></div>'+
  '<hr style="margin:12px 0"><b>Fill a wing with blocks</b><div style="display:flex;flex-wrap:wrap;gap:8px;margin:8px 0;align-items:end"><label>Wing<br><select id="mfW">'+ws.map(function(w){return'<option value="'+esc(w.prefix)+'">'+esc(w.name)+'</option>'}).join('')+'</select></label><label>Template<br><select id="mfT">'+T.map(function(t){return'<option value="'+esc(t.id)+'">'+esc(t.name)+'</option>'}).join('')+'</select></label><label>Blocks across<br><input type="number" id="mfA" min="0" max="20" value="1" style="width:64px"></label><label>Blocks down<br><input type="number" id="mfD" min="0" max="20" value="1" style="width:64px"></label><label>Extra columns<br><input type="number" id="mfEC" min="0" max="30" value="0" style="width:64px"></label><label>Extra rows<br><input type="number" id="mfER" min="0" max="30" value="0" style="width:64px"></label></div><label class="chk" style="display:flex;gap:6px"><input type="checkbox" id="mfU"> Only change untouched nodes (keep records you already entered)</label><div id="mfPrev" style="font-size:12.5px;color:#666;margin:4px 0"></div><button type="button" class="btn" id="mfGo" style="width:auto">Fill wing</button><div id="mdMsg" style="font-size:12.5px;color:#666;margin-top:6px"></div>';
  if(kp&&kp.t&&tplById(kp.t)){var set=function(id,v){var e=$(id);if(!e||v===undefined||v==='')return;if(e.tagName==='SELECT'&&!Array.prototype.some.call(e.options,function(o){return o.value===v}))return;e.value=v};set('mfW',kp.w);set('mfT',kp.t);set('mfA',kp.a);set('mfD',kp.d);set('mfEC',kp.ec);set('mfER',kp.er);$('mfU').checked=kp.u;prev()}else{prefill();prev()}}
-function prefill(){var w=farmState.wings.filter(function(x){return x.prefix===$('mfW').value})[0],t=tplById($('mfT').value);if(!w||!t)return;if(w.tpl&&tplById(w.tpl))$('mfT').value=w.tpl,t=tplById(w.tpl);$('mfA').value=Math.floor(w.cols/t.cols);$('mfD').value=Math.floor(w.rows/t.rows);$('mfEC').value=w.cols%t.cols;$('mfER').value=w.rows%t.rows}
+function prefill(keepT){var w=farmState.wings.filter(function(x){return x.prefix===$('mfW').value})[0],t=tplById($('mfT').value);if(!w||!t)return;if(!keepT&&w.tpl&&tplById(w.tpl))$('mfT').value=w.tpl,t=tplById(w.tpl);$('mfA').value=Math.floor(w.cols/t.cols);$('mfD').value=Math.floor(w.rows/t.rows);$('mfEC').value=w.cols%t.cols;$('mfER').value=w.rows%t.rows}
 function dims(){var t=tplById($('mfT').value);if(!t)return null;var n=function(i){return Math.max(0,parseInt($(i).value)||0)};return{t:t,r:n('mfD')*t.rows+n('mfER'),c:n('mfA')*t.cols+n('mfEC')}}
 function prev(){var d=dims(),p=$('mfPrev');if(!p)return;p.textContent=d?(d.r<1||d.c<1||d.r>99||d.c>99?'Size must be 1\u201399 rows and columns (this gives '+d.r+' \u00D7 '+d.c+').':'Result: '+d.r+' rows \u00D7 '+d.c+' columns = '+d.r*d.c+' nodes.'):'Save a template first.'}
-function paintCell(k){if(k==null||!D.cells[k])return;D.cells[k]={c:pt.c,i:pt.i?[pt.i]:[]};var e=document.querySelector('#mdGrid [data-k="'+k+'"]');if(e){e.style.background=pt.c?cropColor(pt.c):'#e3e6e8';e.innerHTML=esc((pt.c||'\u00B7').slice(0,2))+(pt.i?'<sup>+</sup>':'')}}
+function paintCell(k){if(k==null||!D.cells[k])return;D.cells[k]={c:pt.c,i:pt.i?[pt.i]:[]};var e=document.querySelector('#mdGrid [data-k="'+k+'"]');if(e){e.style.background=pt.c?cropColor(pt.c):'#e3e6e8';e.innerHTML=esc((pt.c||'\u00B7').slice(0,2))+(pt.i?'<sup>+</sup>':'')}schedDirty()}
 function preset(p){var cell={c:pt.c,i:pt.i?[pt.i]:[]};D.cells=D.cells.map(function(x,k){var r=Math.floor(k/D.cols),c=k%D.cols,hit=p==='all'||(p==='rows'&&r%2===0)||(p==='cc'&&((r===0||r===D.rows-1)&&(c===0||c===D.cols-1)||(r===Math.floor(D.rows/2)&&c===Math.floor(D.cols/2))));return p==='clr'?{c:'',i:[]}:hit?{c:cell.c,i:cell.i.slice()}:x});drawDesigner()}
 function mkNode(w,r,c,crop){var dc=(farmState.cropDefaultCounts||{})[crop];return{id:w.prefix+'-R'+r+'-C'+c,wing:w.prefix,row:r,col:c,crop:crop,health:'Healthy',weightStrat:'average',count:dc!=null?dc:0,customWeight:0,bearing:'Bearing',plantDate:'',observed:'',treatedOn:'',followUpOn:'',harvestMonth:String(r%12),notes:'',harvestedCount:0,harvestedKg:0,harvestedMonth:'',harvestDate:''}}
 function mkIc(variety,n){var v=(farmState.intercropVarieties||[]).filter(function(x){return x.name===variety})[0];if(!v)return null;var loc=v.type==='climber'?'On host '+n.id:v.type==='underground'?'Below-ground gap near '+n.id:v.type==='crawler'?'Ground gap near '+n.id:'Gap near '+n.id;return{id:Date.now().toString(36)+Math.random().toString(36).slice(2,8),variety:variety,location:loc,hostNodeId:v.type==='climber'?n.id:'',health:'Healthy',plantDate:'',count:0,harvestMonth:'0',harvestedCount:0,harvestedKg:0,harvestDate:'',notes:''}}
@@ -4844,34 +4955,37 @@ function onDesigner(c){
  window.addEventListener('pointerup',function(){pt.on=false});
  c.addEventListener('click',function(e){var b=e.target.closest('button');if(!b)return;
   if(b.hasAttribute('data-pre'))return preset(b.getAttribute('data-pre'));
-  if(b.id==='mdNew'){D=newT();drawDesigner()}
-  else if(b.id==='mdDel'){var T=F().templates,i=T.findIndex(function(t){return t.id===D.id});if(i>=0){T.splice(i,1);farmState.wings.forEach(function(w){if(w.tpl===D.id)delete w.tpl});saveToCache()}D=T.length?JSON.parse(JSON.stringify(T[0])):newT();drawDesigner()}
-  else if(b.id==='mdSave'){if(!requireOwnerMode('Saving a block template'))return;var T2=F().templates,i2=T2.findIndex(function(t){return t.id===D.id}),cp=JSON.parse(JSON.stringify(D));if(i2>=0)T2[i2]=cp;else T2.push(cp);audit('Template saved','Block template "'+cp.name+'" ('+cp.rows+'\u00D7'+cp.cols+') saved.');saveToCache();drawDesigner();say('Saved "'+cp.name+'". Now fill a wing below.')}
+  if(b.id==='mdNew'){guard(function(){D=newT();draftBase=sigT(D);drawDesigner()})}
+  else if(b.id==='mdExp'){var Tt=F().templates;if(!Tt.length)return say('There are no saved templates to export yet. Press Save template first.');triggerFileDownload(JSON.stringify(exportTemplates()),(F().name||'farm').replace(/[^A-Za-z0-9_-]+/g,'-')+'-block-patterns.imxtemplates','application/json');say('Exported '+Tt.length+' block pattern'+(Tt.length===1?'':'s')+(draftDirty()?' (your unsaved changes are not included)':'')+'.')}
+  else if(b.id==='mdImp'){var fi=$('fpImpFile');if(fi){window.__imxFromDesigner=true;fi.click()}}
+  else if(b.id==='mdDel'){var T=F().templates,i=T.findIndex(function(t){return t.id===D.id});if(i>=0){T.splice(i,1);farmState.wings.forEach(function(w){if(w.tpl===D.id)delete w.tpl});saveToCache()}D=T.length?JSON.parse(JSON.stringify(T[0])):newT();draftBase=sigT(D);drawDesigner()}
+  else if(b.id==='mdSave'){saveDraft()}
   else if(b.id==='mfGo'){if(!requireOwnerMode('Filling a wing'))return;var w=farmState.wings.filter(function(x){return x.prefix===$('mfW').value})[0],d=dims();if(!w||!d)return say('Save a template first.');if(d.r<1||d.c<1||d.r>99||d.c>99)return say('Size must be 1\u201399 rows and columns.');
    var only=$('mfU').checked,R=refd(),out=Object.keys(farmState.nodes).filter(function(id){var n=farmState.nodes[id];return n.wing===w.prefix&&(n.row>d.r||n.col>d.c)}),drop=out.filter(function(id){return !R[id]}).length,keep=out.length-drop,mk=Array.isArray(w.activeCells)&&!(Number(w.rows)===d.r&&Number(w.cols)===d.c);
-   askConfirm('Resize '+w.name+' to '+d.r+' \u00D7 '+d.c+' and fill it from "'+d.t.name+'"? '+(drop?drop+' node(s) outside the new size will be deleted. ':'')+(keep?keep+' more are kept (hidden) because harvest records refer to them. ':'')+(mk?'The landscape mask of this wing will be reset. ':'')+(only?'Nodes you already edited are kept. ':'All crops in this wing will be replaced. ')+'A restore point is saved first.',function(){safeApply(w,d.t,d.r,d.c,only)})}});
- c.addEventListener('input',function(e){var i=e.target.id;
+   fillGuard(d,function(){askConfirm('Resize '+w.name+' to '+d.r+' \u00D7 '+d.c+' and fill it from "'+d.t.name+'"? '+(drop?drop+' node(s) outside the new size will be deleted. ':'')+(keep?keep+' more are kept (hidden) because harvest records refer to them. ':'')+(mk?'The landscape mask of this wing will be reset. ':'')+(only?'Nodes you already edited are kept. ':'All crops in this wing will be replaced. ')+'A restore point is saved first.',function(){safeApply(w,d.t,d.r,d.c,only)})})}});
+ c.addEventListener('input',function(e){var i=e.target.id;schedDirty();
   if(i==='mdName')D.name=e.target.value.slice(0,40);
   else if(i==='mdCrop')pt.c=e.target.value;else if(i==='mdIc')pt.i=e.target.value;
   else if(i==='mdR'||i==='mdC'){var r=Math.max(1,Math.min(30,parseInt($('mdR').value)||1)),cc=Math.max(1,Math.min(30,parseInt($('mdC').value)||1));if(r!==D.rows||cc!==D.cols){resize(D,r,cc);var g=$('mdGrid');g.outerHTML=gridHtml();$('mdSize').textContent=sizeTxt(D)}}
   else if(i==='mdSp'||i==='mdUn'){var u=F().units;u.spacing=Math.max(0.1,+$('mdSp').value||4);u.unit=$('mdUn').value==='m'?'m':'ft';$('mdSize').textContent=sizeTxt(D);saveToCache()}
-  else if(i==='mfW'||i==='mfT'){prefill();prev()}else if(/^mf[ADE]/.test(i))prev()});
- c.addEventListener('change',function(e){if(e.target.id==='mdSel'){var t=tplById(e.target.value);if(t){D=JSON.parse(JSON.stringify(t));drawDesigner()}}})}
+  else if(i==='mfW'){prefill();prev()}else if(i==='mfT'){prefill(true);prev()}else if(/^mf[ADE]/.test(i))prev()});
+ c.addEventListener('change',function(e){if(e.target.id==='mdSel'){var sel=e.target,t=tplById(sel.value);if(t){guard(function(){D=JSON.parse(JSON.stringify(t));draftBase=sigT(D);drawDesigner()},function(){sel.value=D.id})}}})}
 /* ---------- Layout templates (import / export) ---------- */
 var LAYOUT_V=1;
-function exportLayout(){var f=F(),m=f.map||{};return{imxLayout:LAYOUT_V,name:f.name||'Farm layout',farmName:f.name||'',created:new Date().toISOString(),units:f.units,blockSize:f.blockSize,templates:f.templates,map:{image:m.image||'',w:m.w||0,h:m.h||0,credit:m.credit||''},wings:farmState.wings.map(function(w){var o={name:w.name,prefix:w.prefix,rows:w.rows,cols:w.cols};if(w.tpl)o.tpl=w.tpl;if(w.geo)o.geo=w.geo;if(Array.isArray(w.activeCells))o.activeCells=w.activeCells;return o})}}
+function exportLayout(){var f=F(),m=f.map||{};return{imxLayout:LAYOUT_V,name:f.name||'Farm layout',farmName:f.name||'',created:new Date().toISOString(),units:f.units,blockSize:f.blockSize,templates:f.templates,crops:defsFor(f.templates).crops,intercrops:defsFor(f.templates).intercrops,map:{image:m.image||'',w:m.w||0,h:m.h||0,credit:m.credit||''},wings:farmState.wings.map(function(w){var o={name:w.name,prefix:w.prefix,rows:w.rows,cols:w.cols};if(w.tpl)o.tpl=w.tpl;if(w.geo)o.geo=w.geo;if(Array.isArray(w.activeCells))o.activeCells=w.activeCells;return o})}}
 function okImg2(s){return typeof s==='string'&&s.length>40&&s.length<4e6&&/^data:image\/jpeg;base64,[A-Za-z0-9+\/]+={0,2}$/.test(s)}
-function parseLayout(text){var t,er=[];try{t=JSON.parse(text)}catch(e){return{errors:['This file is not a valid layout template.']}}
- if(!t||t.imxLayout!==LAYOUT_V)return{errors:['This is not an i-Matrix layout template, or it is from a newer app.']};
+function parseLayout(text){var t,er=[];try{t=JSON.parse(text)}catch(e){return{errors:['This file could not be read as JSON, so it is neither an i-Matrix farm data file nor a layout template.']}}
+ if(!t||t.imxLayout!==LAYOUT_V)return{errors:['This is not an i-Matrix farm data file or layout template, or it was saved by a newer version of the app. Update the app and try again.']};
  if(!Array.isArray(t.wings)||!t.wings.length||t.wings.length>60)er.push('The template must contain 1 to 60 wings.');
  else{var seen={};t.wings.forEach(function(w,i){var n='Wing '+(i+1);if(!w||typeof w.name!=='string'||!w.name.trim()||w.name.length>60)er.push(n+': invalid name.');if(!w||typeof w.prefix!=='string'||!/^[A-Za-z0-9]{1,8}$/.test(w.prefix)||seen[w.prefix])er.push(n+': invalid or repeated prefix.');else seen[w.prefix]=1;['rows','cols'].forEach(function(k){if(!w||!Number.isInteger(w[k])||w[k]<1||w[k]>99)er.push(n+': '+k+' must be 1\u201399.')})})}
  if(t.map&&t.map.image&&!okImg2(t.map.image))er.push('The map photo in the template is invalid or too large.');
+ checkDefs(t,er);
  return er.length?{errors:er.slice(0,5)}:{layout:t,errors:[]}}
 function applyLayout(t){var snap=JSON.parse(JSON.stringify(farmState));try{iMatrixData.takeSnapshot('Before layout import')}catch(e){}
- try{var old=farmState.wings.map(function(w){return w.prefix}),f=F();
+ try{var old=farmState.wings.map(function(w){return w.prefix}),f=F(),mg=null;
   var R0=refd();Object.keys(farmState.nodes).forEach(function(id){if(old.indexOf(farmState.nodes[id].wing)>=0&&!R0[id])delete farmState.nodes[id]});
   /* irrigation schedules and the watering log are history keyed by wing code: they are kept */
-  if(Array.isArray(t.templates))f.templates=t.templates;if(t.units)f.units=t.units;if(t.blockSize!=null)f.blockSize=t.blockSize;
+  if(Array.isArray(t.templates)){f.templates=JSON.parse(JSON.stringify(t.templates));mg=mergeDefs(t.crops,t.intercrops,f.templates)}else{mg=mergeDefs(t.crops,t.intercrops,[])}if(t.units)f.units=t.units;if(t.blockSize!=null)f.blockSize=t.blockSize;
   if(t.map&&t.map.image)f.map={image:t.map.image,w:t.map.w,h:t.map.h,credit:t.map.credit||''};
   farmState.wings=t.wings.map(function(w){var o={name:w.name.trim(),prefix:w.prefix,rows:w.rows,cols:w.cols};if(w.tpl)o.tpl=w.tpl;if(w.geo)o.geo=w.geo;if(Array.isArray(w.activeCells))o.activeCells=w.activeCells;return o});
   farmState=migrateState(farmState);rebuildGrids(false);
@@ -4880,15 +4994,15 @@ function applyLayout(t){var snap=JSON.parse(JSON.stringify(farmState));try{iMatr
   if(!F().name&&t.farmName){var n=$('fpName');if(n){n.value=t.farmName;n.dispatchEvent(new Event('change'))}}
   F().setup.ack.layout=true}catch(err){farmState=snap;try{rebuildGrids(false)}catch(x){}return{ok:false,error:err.message}}
  audit('Layout imported','Layout template "'+(t.name||'')+'" imported: '+farmState.wings.length+' wings.');saveToCache();
- try{syncInputsFromState()}catch(e){}try{renderWingsConfigurator()}catch(e){}D=null;drawDesigner();try{iMatrixMap.state.setView('map',true)}catch(e){}return{ok:true}}
+ try{syncInputsFromState()}catch(e){}try{renderWingsConfigurator()}catch(e){}D=null;drawDesigner();try{iMatrixMap.state.setView('map',true)}catch(e){}return{ok:true,merge:mg}}
 function layoutUI(){var c=$('farmProfileCard');if(!c||$('fpImpFile'))return;var d=document.createElement('div');
- d.innerHTML='<b>Layout template</b><div style="font-size:12.5px;color:#666;margin:2px 0 6px">A layout template holds wings, block patterns and map positions, so a farm can be set up in one step. Export yours to reuse or share it.</div><input type="file" id="fpImpFile" accept=".imxlayout,.json,application/json"> <button type="button" class="btn btn-secondary" id="fpExp" style="width:auto">Export layout\u2026</button>';
+ d.innerHTML='<b>Layout template</b><div style="font-size:12.5px;color:#666;margin:2px 0 6px">A layout template holds wings, block patterns and map positions, so a farm can be set up in one step. Export yours to reuse or share it.</div><input type="file" id="fpImpFile" accept=".imxlayout,.imxtemplates,.json,application/json"> <button type="button" class="btn btn-secondary" id="fpExp" style="width:auto">Export layout\u2026</button>';
  c.querySelector('#fpMsg').parentNode.insertBefore(d,$('fpMsg'));
  var m=function(t){$('fpMsg').textContent=t};
  $('fpExp').onclick=function(){triggerFileDownload(JSON.stringify(exportLayout()),(F().name||'farm').replace(/[^A-Za-z0-9_-]+/g,'-')+'.imxlayout','application/json');m('Layout exported.')};
  $('fpImpFile').onchange=function(){var f=this.files[0],inp=this;if(!f||!requireOwnerMode('Importing a layout template'))return;var r=new FileReader();r.onload=function(){var p=parseLayout(r.result);inp.value='';if(p.errors.length)return m(p.errors.join(' '));var t=p.layout,n=t.wings.reduce(function(a,w){return a+w.rows*w.cols},0);
-   askConfirm('Import layout "'+(t.name||'template')+'": '+t.wings.length+' wings ('+n+' nodes)'+(t.map&&t.map.image?' with a map photo':'')+'. This REPLACES all current wings and their node records. Harvest and irrigation history is kept. A restore point is saved first. Continue?',function(){var x=applyLayout(t);m(x.ok?'Layout imported: '+t.wings.length+' wings.':'Import failed, nothing was changed (the result would not be valid: '+x.error+')')})};r.readAsText(f)};
- var b=document.querySelector('#farmMapView .fm-imp');if(b)b.onclick=function(){$('fpImpFile').click()}}
+   askConfirm('Import layout "'+(t.name||'template')+'": '+t.wings.length+' wings ('+n+' nodes)'+(t.map&&t.map.image?' with a map photo':'')+layoutNotes(t)+'. This REPLACES all current wings and their node records. Harvest and irrigation history is kept. A restore point is saved first.'+layoutWarn(t)+' Continue?',function(){var x=applyLayout(t);m(x.ok?'Layout imported: '+t.wings.length+' wings.'+mergeTxt(x.merge):'Import failed, nothing was changed (the result would not be valid: '+x.error+')')})};r.readAsText(f)};
+ var b=document.querySelector('#farmMapView .fm-imp');if(b)b.onclick=function(){window.__imxFromDesigner=false;$('fpImpFile').click()}}
 /* ---------- Setup checklist + guide ---------- */
 function items(){var f=F(),a=f.setup.ack;return[
  {k:'name',t:'Name your farm',d:'Shown in the header and on the map.',ok:function(){return !!f.name},go:'name'},
@@ -4905,7 +5019,7 @@ var GUIDE='<details open><summary><b>1. Install the app</b></summary><p><b>iPhon
  '<details><summary><b>2. One-time setup (the checklist)</b></summary><ol><li><b>Farm name &amp; spacing</b> \u2013 type your farm name; choose feet or metres and the distance between plants.</li><li><b>Weather location</b> \u2013 enter your PIN/ZIP code or coordinates.</li><li><b>Crops</b> \u2013 keep the crops you grow, add your varieties and prices.</li><li><b>Block pattern</b> \u2013 in Matrix Designer choose the block size (default 9 \u00D7 9) and paint which crop sits in each cell. This block is repeated everywhere.</li><li><b>Wings</b> \u2013 import a layout template (Farm profile), or add a wing in Layout Matrix, then \u201CFill a wing with blocks\u201D: say how many blocks across and down, and any extra rows or columns for uneven edges.</li><li><b>Farm photo</b> (optional) \u2013 upload a north-up satellite picture, then Farm Map \u2192 Edit layout \u2192 Place on map and drag each wing\u2019s corners onto the picture.</li><li><b>Irrigation</b> \u2013 set how often and how long each wing is watered.</li><li><b>Data file</b> \u2013 link a data file and keep a backup.</li></ol></details>'+
  '<details><summary><b>3. Standard parameters &amp; recommended starting values</b></summary><table style="width:100%;font-size:12.5px;border-collapse:collapse"><tr><th align=left>Parameter</th><th align=left>What it means</th><th align=left>Start with</th></tr><tr><td>Block size</td><td>Plants in one repeating block</td><td>9 \u00D7 9</td></tr><tr><td>Plant spacing</td><td>Distance between plants</td><td>4 ft (1.2 m)</td></tr><tr><td>Extra rows/columns</td><td>Plants beyond whole blocks at uneven edges</td><td>0</td></tr><tr><td>Irrigation interval</td><td>Days between watering</td><td>3 days</td></tr><tr><td>Rain alert</td><td>Rain that triggers an alert</td><td>40 mm</td></tr><tr><td>Wind alert</td><td>Gusts that trigger an alert</td><td>50 km/h</td></tr><tr><td>Heat / cold alert</td><td>Temperatures to warn about</td><td>38 \u00B0C / 10 \u00B0C</td></tr><tr><td>Dry-spell alert</td><td>Days without rain</td><td>7 days</td></tr></table></details>'+
  '<details><summary><b>4. Daily use</b></summary><p>Open <i>Interactive Grid Map</i>, choose <b>Grid</b> or <b>Farm Map</b>, then pick a mode: <b>Inspect</b> (open a node), <b>Quick health</b> (tap to cycle health) or <b>Bulk edit</b> (select many nodes). Log watering from the Irrigation card, record harvests in Harvest, and check the Weather card each morning.</p></details>'+
- '<details><summary><b>5. Back up and move data between devices</b></summary><p>Link a data file (Backup panel) and save after each work session. To use another device, open the same data file there. Always save on the old device first, and use one device at a time.</p><p><b>Starting over:</b> Data File &rarr; <i>Reset this farm&hellip;</i> erases this farm from this device. It asks you to save a backup copy first, then to type RESET. Your data file and backups are not deleted, and you can keep a safety copy under Restore points to undo.</p></details>'+
+ '<details><summary><b>5. Back up and move data between devices</b></summary><p>Link a data file (Backup panel) and save after each work session. To use another device, open the same data file there. Always save on the old device first, and use one device at a time.</p><p><b>Block patterns:</b> press <i>Save template</i> for every pattern you design (an unsaved pattern is in no file). To reuse patterns on another device or farm use <i>Export templates&hellip;</i> in the Matrix Designer and <i>Import templates&hellip;</i> there. A data file or backup carries all of them already.</p><p><b>Starting over:</b> Data File &rarr; <i>Reset this farm&hellip;</i> erases this farm from this device. It asks you to save a backup copy first, then to type RESET. Your data file and backups are not deleted, and you can keep a safety copy under Restore points to undo.</p></details>'+
  '<details><summary><b>6. Updates and problems</b></summary><p>The header shows the app version. Updates apply when you open the app online (tap <i>Reload now</i> if asked). If something looks old, close all app windows and reopen. If a screen looks empty, check that the wing has been filled (step 5).</p></details>';
 function modal(){var m=$('setupModal');if(!m){m=document.createElement('div');m.id='setupModal';m.style.cssText='position:fixed;inset:0;z-index:3050;background:rgba(0,0,0,.5);display:none;align-items:center;justify-content:center;padding:12px';m.innerHTML='<div role="dialog" aria-modal="true" aria-label="Setup and guide" style="background:#fff;color:#1d2733;border-radius:12px;max-width:720px;width:100%;max-height:92vh;overflow:auto;padding:16px"><div id="sdBody"></div></div>';document.body.appendChild(m);
  m.addEventListener('click',function(e){if(e.target===m)closeM();var b=e.target.closest('[data-sd]');if(!b)return;var a=b.getAttribute('data-sd'),k=b.getAttribute('data-k');
@@ -4916,11 +5030,11 @@ function modal(){var m=$('setupModal');if(!m){m=document.createElement('div');m.
   else if(a==='go'){var it=items().filter(function(x){return x.k===k})[0];if(!it||it.go==='name'){var e2=$('sdName');e2&&e2.focus();return}closeM();
    if(it.go==='map'){try{iMatrixMap.state.setView('map',true)}catch(x){}}else{try{iMatrixNav.open(it.go)}catch(x){}if(it.go==='layout')setTimeout(function(){var c=$('designerCard');c&&c.scrollIntoView&&c.scrollIntoView({block:'start'})},350)}}})}
  return m}
-function draw(){var m=modal(),f=F(),p=progress(),h='<div style="display:flex;justify-content:space-between;align-items:center;gap:8px"><h2 style="margin:0;font-size:18px">Setup &amp; Guide'+(f.name?' \u00B7 '+esc(f.name):'')+'</h2><button type="button" class="btn btn-secondary" data-sd="close" style="width:auto">Close</button></div><div style="display:flex;gap:6px;margin:10px 0"><button type="button" class="btn'+(tab==='list'?'':' btn-secondary')+'" data-sd="tab" data-k="list" style="width:auto">Checklist '+p[0]+'/'+p[1]+'</button><button type="button" class="btn'+(tab==='guide'?'':' btn-secondary')+'" data-sd="tab" data-k="guide" style="width:auto">User guide</button></div>';
+function draw(){var m=modal(),f=F(),p=progress(),h='<div class="sd-top"><div style="display:flex;justify-content:space-between;align-items:center;gap:8px"><h2 style="margin:0;font-size:18px">Setup &amp; Guide'+(f.name?' \u00B7 '+esc(f.name):'')+'</h2><button type="button" class="btn btn-secondary" data-sd="close" style="width:auto">Close</button></div><div style="display:flex;gap:6px;margin:10px 0"><button type="button" class="btn'+(tab==='list'?'':' btn-secondary')+'" data-sd="tab" data-k="list" style="width:auto">Checklist '+p[0]+'/'+p[1]+'</button><button type="button" class="btn'+(tab==='guide'?'':' btn-secondary')+'" data-sd="tab" data-k="guide" style="width:auto">User guide</button></div></div><div class="sd-scroll">';
  if(tab==='guide')h+=GUIDE;else{h+='<div style="height:8px;background:#e8efe9;border-radius:4px;overflow:hidden"><div style="height:8px;width:'+Math.round(p[0]/p[1]*100)+'%;background:#2e7d32"></div></div><div style="display:flex;flex-wrap:wrap;gap:8px;margin:12px 0;align-items:end"><label>Farm name<br><input type="text" id="sdName" maxlength="60" value="'+esc(f.name||'')+'" placeholder="e.g. Green Valley Farm" style="width:190px"></label><label>Plant spacing<br><input type="number" id="sdSp" min="0.1" step="0.1" value="'+f.units.spacing+'" style="width:70px"></label><label>Unit<br><select id="sdUn"><option value="ft"'+(f.units.unit==='ft'?' selected':'')+'>feet</option><option value="m"'+(f.units.unit==='m'?' selected':'')+'>metres</option></select></label><button type="button" class="btn" data-sd="save" style="width:auto">Save</button></div>';
   h+=items().map(function(x,i){var ok=x.ok();return'<div style="display:flex;gap:10px;align-items:center;padding:8px 0;border-top:1px solid #eef2ef"><div style="width:24px;height:24px;border-radius:50%;background:'+(ok?'#2e7d32':'#cfd8d2')+';color:#fff;text-align:center;font-weight:700;line-height:24px;flex:0 0 24px">'+(ok?'\u2713':i+1)+'</div><div style="flex:1;min-width:0"><b>'+x.t+'</b><div style="font-size:12.5px;color:#667386">'+x.d+'</div></div>'+(ok?'':(x.mark?'<button type="button" class="btn btn-secondary" data-sd="mark" data-k="'+x.k+'" style="width:auto">Mark done</button>':''))+'<button type="button" class="btn btn-secondary" data-sd="go" data-k="'+x.k+'" style="width:auto">'+(x.go==='name'?'Edit':'Open')+'</button></div>'}).join('');
   h+='<div style="margin-top:12px;display:flex;gap:8px;flex-wrap:wrap"><button type="button" class="btn btn-secondary" data-sd="hide" style="width:auto">Don\u2019t show on start-up</button></div>'}
- $('sdBody').innerHTML=h}
+ $('sdBody').innerHTML=h+'</div>'}
 function openM(){tab='list';draw();modal().style.display='flex'}
 function looksNew(){var f=F();return !(f.templates&&f.templates.length)&&!farmState.wings.some(function(w){return w.tpl||w.geo})&&!(f.map&&f.map.image)&&!(farmState.weather&&farmState.weather.lat!=null)&&!(farmState.ledger&&farmState.ledger.length)&&!(farmState.harvestLog&&farmState.harvestLog.length)&&!(farmState.irrigation&&farmState.irrigation.log&&farmState.irrigation.log.length)}
 function autoOpen(){var n=0;(function wait(){if(F().setup.done||++n>240)return;var st=null;try{st=iMatrixData.status()}catch(e){}if(!st||!st.booted){setTimeout(wait,250);return}if(st.source!=='none')return;var c=$('appConfirm');if(document.querySelector('.df-overlay')||(c&&getComputedStyle(c).display!=='none')){setTimeout(wait,500);return}setTimeout(function(){if(!F().setup.done&&!document.querySelector('.df-overlay')&&looksNew())openM()},500)})()}
@@ -4930,7 +5044,136 @@ function build(){var cr=document.querySelector('.app-brand-credit');if(cr&&!$('s
 function init(){try{build();setInterval(function(){updBtn()},3000);autoOpen()}catch(e){console.warn('Setup init',e)}}
 if(document.readyState==='complete')setTimeout(init,300);else window.addEventListener('load',function(){setTimeout(init,300)},{once:true});
 window.iMatrixSetup={open:openM,progress:progress,state:function(){return D}};
-window.iMatrixLayout={parse:parseLayout,apply:applyLayout,exportLayout:exportLayout};
+/* ---------- 1.5.5: crop definitions in layout files, block-pattern files, draft protection, live lists ---------- */
+var RESERVED={'__proto__':1,'constructor':1,'prototype':1,'hasownproperty':1,'tostring':1,'valueof':1};
+var IC_TYPES=['between','climber','crawler','underground','other'];
+function isHex(c){return typeof c==='string'&&/^#[0-9a-f]{6}$/i.test(c)}
+function okName(n){return typeof n==='string'&&n.trim().length>0&&n.trim().length<=40&&!RESERVED[n.trim().toLowerCase()]}
+function numOk(v,max){if(typeof v==='string'&&v.trim()!=='')v=Number(v);return typeof v==='number'&&isFinite(v)&&v>=0&&v<=max}
+function plural(n,w){return n+' '+w+(n===1?'':'s')}
+function nameList(a,max){max=max||6;return a.slice(0,max).join(', ')+(a.length>max?' and '+(a.length-max)+' more':'')}
+
+/* names used by a set of block patterns */
+function usedNames(tpls){var c={},i={};(tpls||[]).forEach(function(t){((t&&t.cells)||[]).forEach(function(x){if(!x)return;if(x.c)c[x.c]=1;(x.i||[]).forEach(function(v){i[v]=1})})});return{c:Object.keys(c),i:Object.keys(i)}}
+/* definitions (weight, price, colour, default count / type) of the crops and intercrops those patterns use */
+function defsFor(tpls){var u=usedNames(tpls),cv=farmState.cropVarieties||[];
+ return{crops:u.c.filter(function(n){return cv.indexOf(n)>=0}).map(function(n){return{name:n,weight:+(farmState.cropWeights||{})[n]||0,price:+(farmState.cropPrice||{})[n]||0,color:(farmState.cropColors||{})[n]||'',count:+((farmState.cropDefaultCounts||{})[n])||0}}),
+  intercrops:(farmState.intercropVarieties||[]).filter(function(v){return u.i.indexOf(v.name)>=0}).map(function(v){return{name:v.name,type:v.type,avgKg:+v.avgKg||0,price:+v.price||0,color:v.color||''}})}}
+/* validation of the optional "crops" / "intercrops" / "templates" parts of a file */
+function checkDefs(t,er){
+ if(t.templates!=null&&!Array.isArray(t.templates))er.push('The block patterns in the file are invalid.');
+ if(t.crops!=null){if(!Array.isArray(t.crops)||t.crops.length>300)er.push('The crop list in the file is invalid.');else t.crops.forEach(function(c,i){if(!c||typeof c!=='object'||!okName(c.name)||!numOk(c.weight,1e6)||!numOk(c.price,1e6)||(c.color!=null&&c.color!==''&&!isHex(c.color))||(c.count!=null&&!(Number.isInteger(c.count)&&c.count>=0&&c.count<=9999))){if(er.length<5)er.push('Crop '+(i+1)+' in the file has invalid details.')}})}
+ if(t.intercrops!=null){if(!Array.isArray(t.intercrops)||t.intercrops.length>100)er.push('The intercrop list in the file is invalid.');else t.intercrops.forEach(function(v,i){if(!v||typeof v!=='object'||!okName(v.name)||IC_TYPES.indexOf(v.type)<0||!numOk(v.avgKg,1e6)||!numOk(v.price,1e6)||(v.color!=null&&v.color!==''&&!isHex(v.color))){if(er.length<5)er.push('Intercrop '+(i+1)+' in the file has invalid details.')}})}}
+function findCI(list,n){var l=String(n).toLowerCase();for(var i=0;i<list.length;i++){var v=typeof list[i]==='string'?list[i]:list[i].name;if(String(v).toLowerCase()===l)return v}return null}
+/* what importing the file's definitions would do, without changing anything */
+function planDefs(t){var cs=farmState.cropVarieties||[],iv=farmState.intercropVarieties||[],r={addC:[],keepC:0,addI:[],keepI:0,missC:[],missI:[]};
+ (Array.isArray(t.crops)?t.crops:[]).forEach(function(c){if(findCI(cs,c.name))r.keepC++;else r.addC.push(String(c.name).trim())});
+ (Array.isArray(t.intercrops)?t.intercrops:[]).forEach(function(v){if(findCI(iv,v.name))r.keepI++;else r.addI.push(String(v.name).trim())});
+ var u=usedNames(Array.isArray(t.templates)?t.templates:[]);
+ u.c.forEach(function(n){if(!findCI(cs,n)&&!findCI(Array.isArray(t.crops)?t.crops:[],n))r.missC.push(n)});
+ u.i.forEach(function(n){if(!findCI(iv,n)&&!findCI(Array.isArray(t.intercrops)?t.intercrops:[],n))r.missI.push(n)});return r}
+/* merge the file's definitions into the live farm. Existing crops are NEVER overwritten (your prices and weights win).
+   Names are matched ignoring upper/lower case, and the cells of the block patterns are renamed to the farm's spelling. */
+function mergeDefs(crops,ics,tpls){
+ var res={addedC:[],addedI:[],keptC:0,keptI:0,skipped:[]},cmap={},imap={};
+ var cv=farmState.cropVarieties||(farmState.cropVarieties=[]),iv=farmState.intercropVarieties||(farmState.intercropVarieties=[]);
+ ['cropWeights','cropPrice','cropColors','cropDefaultCounts'].forEach(function(k){if(!farmState[k]||typeof farmState[k]!=='object'||Array.isArray(farmState[k]))farmState[k]={}});
+ (Array.isArray(crops)?crops:[]).forEach(function(c){var nm=String(c.name).trim(),ex=findCI(cv,nm);if(ex){cmap[nm]=ex;res.keptC++;return}
+  var used={},res2={};Object.keys(farmState.cropColors).forEach(function(k){used[String(farmState.cropColors[k]).toLowerCase()]=1});
+  try{Object.keys(standardCropColors).forEach(function(k){res2[String(standardCropColors[k]).toLowerCase()]=1})}catch(e){}
+  var col=isHex(c.color)&&!used[c.color.toLowerCase()]&&!res2[c.color.toLowerCase()]?c.color.toLowerCase():suggestedCropColor();
+  var v=validateCropVarietyConfig(null,nm,c.weight,c.price,col);if(v.error){res.skipped.push(nm);return}
+  cv.push(v.name);farmState.cropWeights[v.name]=v.weight;farmState.cropPrice[v.name]=v.price;farmState.cropColors[v.name]=v.color;
+  farmState.cropDefaultCounts[v.name]=Number.isInteger(c.count)&&c.count>=0?c.count:0;cmap[nm]=v.name;res.addedC.push(v.name)});
+ try{assignCustomCropColors(farmState)}catch(e){}
+ (Array.isArray(ics)?ics:[]).forEach(function(v){var nm=String(v.name).trim(),ex=findCI(iv,nm);if(ex){imap[nm]=ex;res.keptI++;return}
+  if(IC_TYPES.indexOf(v.type)<0||!numOk(v.avgKg,1e6)||!numOk(v.price,1e6)){res.skipped.push(nm);return}
+  iv.push({name:nm,type:v.type,avgKg:Number(v.avgKg),price:Number(v.price),color:isHex(v.color)?v.color.toLowerCase():'#ad1457'});imap[nm]=nm;res.addedI.push(nm)});
+ (tpls||[]).forEach(function(t){((t&&t.cells)||[]).forEach(function(x){if(!x)return;if(x.c)x.c=cmap[x.c]||findCI(cv,x.c)||x.c;if(Array.isArray(x.i))x.i=x.i.map(function(n){return imap[n]||findCI(iv,n)||n})})});
+ return res}
+function mergeTxt(m){if(!m)return'';var p=[];if(m.addedC.length||m.addedI.length)p.push('Added '+(m.addedC.length?plural(m.addedC.length,'crop definition'):'')+(m.addedC.length&&m.addedI.length?' and ':'')+(m.addedI.length?plural(m.addedI.length,'intercrop definition'):'')+' from the file ('+nameList(m.addedC.concat(m.addedI),5)+').');
+ if(m.keptC+m.keptI)p.push(plural(m.keptC+m.keptI,'definition')+' already existed and '+(m.keptC+m.keptI===1?'was':'were')+' kept as you had them.');
+ if(m.skipped.length)p.push('These definitions could not be added: '+nameList(m.skipped,4)+'.');return p.length?' '+p.join(' '):''}
+/* sentences shown in the layout-import confirmation */
+function layoutNotes(t){var p=[],n=Array.isArray(t.templates)?t.templates.length:0;if(n)p.push(plural(Math.min(n,MAX_TPL),'block pattern'));var d=planDefs(t);if(d.addC.length||d.addI.length)p.push((d.addC.length?plural(d.addC.length,'crop'):'')+(d.addC.length&&d.addI.length?' and ':'')+(d.addI.length?plural(d.addI.length,'intercrop'):'')+' to add');return p.length?', '+p.join(', '):''}
+function layoutWarn(t){var w='',d=planDefs(t),n=Array.isArray(t.templates)?t.templates.length:0;
+ if(d.missC.length||d.missI.length)w+=' The block patterns use '+(d.missC.length&&d.missI.length?'crops and intercrops':d.missC.length?'crops':'intercrops')+' that are not in this farm and have no definition in the file: '+nameList(d.missC.concat(d.missI),8)+'. Their cells will use a default crop, and missing intercrops are left out. To keep them, cancel and add them under Crop & Intercrop Varieties first.';
+ if(n>MAX_TPL)w+=' The file has '+n+' block patterns; only the first '+MAX_TPL+' are kept.';return w}
+
+/* ---------- block-pattern files (.imxtemplates): add patterns to the current farm, change nothing else ---------- */
+function sameCells(a,b){return a.rows===b.rows&&a.cols===b.cols&&JSON.stringify(a.cells)===JSON.stringify(b.cells)}
+function exportTemplates(){var f=F(),d=defsFor(f.templates);return{imxTemplates:1,name:(f.name||'Farm')+' block patterns',created:new Date().toISOString(),units:f.units,templates:f.templates,crops:d.crops,intercrops:d.intercrops}}
+function parseTemplates(text){var t;try{t=JSON.parse(text)}catch(e){return{errors:['This file could not be read as JSON.']}}
+ if(!t||typeof t!=='object'||Array.isArray(t)||t.imxTemplates!==1)return{errors:['This is not an i-Matrix block-patterns file, or it was saved by a newer version of the app. Update the app and try again.']};
+ var er=[];if(!Array.isArray(t.templates)||!t.templates.length)er.push('The file contains no block patterns.');else if(t.templates.length>200)er.push('The file contains too many block patterns (the limit is 200).');
+ checkDefs(t,er);if(!er.length&&!window.__imxNormTpls(t.templates).length)er.push('None of the block patterns in the file could be read.');
+ return er.length?{errors:er.slice(0,5)}:{tpl:t,errors:[]}}
+function planTemplates(t){var f=F(),inc=window.__imxNormTpls(t.templates),r={n:inc.length,total:t.templates.length,same:0,add:0,copies:0,renamed:0,over:0,names:[]},count=f.templates.length,taken=f.templates.map(function(y){return y.name});
+ inc.forEach(function(x){var ex=f.templates.filter(function(y){return y.id===x.id})[0];if(ex&&sameCells(ex,x)){r.same++;return}if(count>=MAX_TPL){r.over++;return}
+  var nm=x.name;if(ex){nm=uniqueName(x.name+' (imported)',taken);r.copies++}else if(taken.indexOf(nm)>=0){nm=uniqueName(nm,taken);r.renamed++}
+  taken.push(nm);count++;r.add++;r.names.push(nm)});
+ r.over+=Math.max(0,r.total-inc.length);var d=planDefs(t);r.addC=d.addC;r.addI=d.addI;r.missC=d.missC;r.missI=d.missI;return r}
+function uniqueName(base,taken){var nm=base.slice(0,40);if(taken.indexOf(nm)<0)return nm;for(var k=2;k<1000;k++){var sfx=' ('+k+')',c=base.slice(0,40-sfx.length)+sfx;if(taken.indexOf(c)<0)return c}return nm}
+function newId(){return 't'+Date.now().toString(36)+Math.random().toString(36).slice(2,6)}
+function applyTemplates(t){
+ var snap=JSON.parse(JSON.stringify(farmState));try{iMatrixData.takeSnapshot('Before importing block patterns')}catch(e){}
+ var res={ok:true,added:[],same:0,copies:0,renamed:0,over:0,merge:null};
+ try{var f=F(),inc=window.__imxNormTpls(t.templates);res.merge=mergeDefs(t.crops,t.intercrops,inc);res.over=Math.max(0,t.templates.length-inc.length);
+  inc.forEach(function(x){var ex=f.templates.filter(function(y){return y.id===x.id})[0];if(ex&&sameCells(ex,x)){res.same++;return}
+   if(f.templates.length>=MAX_TPL){res.over++;return}
+   var taken=f.templates.map(function(y){return y.name});
+   if(ex){x.id=newId();x.name=uniqueName(x.name+' (imported)',taken);res.copies++}else if(taken.indexOf(x.name)>=0){x.name=uniqueName(x.name,taken);res.renamed++}
+   f.templates.push(x);res.added.push(x.name)});
+  var e=validateState(JSON.parse(JSON.stringify(farmState)));if(e.length)throw new Error(e[0])}
+ catch(err){farmState=snap;try{syncInputsFromState()}catch(x){}try{D=null;drawDesigner()}catch(x){}return{ok:false,error:err.message}}
+ audit('Block patterns imported',res.added.length+' block pattern'+(res.added.length===1?'':'s')+' added ('+res.added.slice(0,5).join(', ')+(res.added.length>5?', ...':'')+').');saveToCache();
+ try{syncInputsFromState()}catch(e){}if(!draftDirty())D=null;drawDesigner();return res}
+
+/* ---------- unsaved pattern ("draft") protection ---------- */
+function sigT(t){return JSON.stringify([t.name,t.rows,t.cols,t.cells])}
+function draftDirty(){return !!D&&sigT(D)!==draftBase}
+var dirtyQ=0;function schedDirty(){if(dirtyQ)return;dirtyQ=requestAnimationFrame(function(){dirtyQ=0;updDirty()})}
+function updDirty(){var e=$('mdDirty');if(e)e.textContent=draftDirty()?'\u25CF Unsaved changes':''}
+function countTxt(){return 'Saved templates: '+F().templates.length+' of '+MAX_TPL}
+/* a small three-button dialog (same look as the data-file dialogs); Escape = the last, safest choice */
+function choose3(title,body,btns,done){
+ var prev=document.activeElement,ov=document.createElement('div');ov.className='df-overlay';
+ var d=document.createElement('div');d.className='df-dialog';d.setAttribute('role','dialog');d.setAttribute('aria-modal','true');d.setAttribute('aria-labelledby','mdDlgT');
+ d.innerHTML='<h3 id="mdDlgT"></h3><div class="df-dlg-body"><p></p></div><div class="df-dlg-btns"></div>';d.querySelector('h3').textContent=title;d.querySelector('p').textContent=body;
+ var bt=d.querySelector('.df-dlg-btns'),last=btns[btns.length-1].v;
+ function close(v){document.removeEventListener('keydown',onKey,true);ov.remove();try{if(prev&&prev.focus&&document.contains(prev))prev.focus()}catch(e){}done(v)}
+ btns.forEach(function(b){var el=document.createElement('button');el.type='button';el.className='btn'+(b.kind==='secondary'?' btn-secondary':b.kind==='danger'?' btn-danger':'');el.textContent=b.label;el.onclick=function(){close(b.v)};bt.appendChild(el)});
+ function onKey(e){if(e.key==='Escape'){e.preventDefault();e.stopPropagation();close(last)}else if(e.key==='Tab'){var f=[].slice.call(d.querySelectorAll('button')),a=f[0],z=f[f.length-1];if(!d.contains(document.activeElement)){e.preventDefault();a.focus()}else if(e.shiftKey&&document.activeElement===a){e.preventDefault();z.focus()}else if(!e.shiftKey&&document.activeElement===z){e.preventDefault();a.focus()}}}
+ document.addEventListener('keydown',onKey,true);ov.appendChild(d);document.body.appendChild(ov);bt.querySelector('button').focus()}
+function saveDraft(){
+ if(!requireOwnerMode('Saving a block template'))return false;
+ var T2=F().templates,i2=T2.findIndex(function(t){return t.id===D.id}),cp=JSON.parse(JSON.stringify(D));
+ if(i2<0&&T2.length>=MAX_TPL){say('You already have '+MAX_TPL+' saved templates, which is the maximum, so this pattern was not saved. Delete one you no longer need, or choose an existing template in the list and save over it.');return false}
+ if(i2>=0)T2[i2]=cp;else T2.push(cp);draftBase=sigT(D);
+ audit('Template saved','Block template "'+cp.name+'" ('+cp.rows+'\u00D7'+cp.cols+') saved.');saveToCache();drawDesigner();say('Saved "'+cp.name+'". Now fill a wing below.');return true}
+/* run `next` now if there is nothing to lose, otherwise ask first */
+function guard(next,cancel){
+ if(!draftDirty())return next();
+ choose3('Unsaved pattern','You changed the pattern \u201C'+D.name+'\u201D but have not saved it. If you continue, those changes are lost.',
+  [{label:'Save and continue',v:'save'},{label:'Discard changes',v:'discard',kind:'danger'},{label:'Keep editing',v:'cancel',kind:'secondary'}],
+  function(v){if(v==='save'){if(saveDraft())next();else if(cancel)cancel()}else if(v==='discard')next();else if(cancel)cancel()})}
+/* "Fill wing" always uses the SAVED version of a template: warn if the one on screen has unsaved changes */
+function fillGuard(d,next){
+ if(!(draftDirty()&&D&&d&&d.t&&D.id===d.t.id))return next();
+ choose3('Unsaved changes in this pattern','You changed \u201C'+D.name+'\u201D but have not saved it. Filling the wing now uses the last SAVED version, not what you see on screen.',
+  [{label:'Save pattern first',v:'save'},{label:'Fill with the saved version',v:'go',kind:'danger'},{label:'Cancel',v:'cancel',kind:'secondary'}],
+  function(v){if(v==='save'){if(saveDraft())say('Saved "'+D.name+'". Press Fill wing to continue.')}else if(v==='go')next()})}
+/* when a farm or layout is loaded the draft belongs to the old farm: keep it only if it has unsaved work */
+function afterLoad(){if(draftDirty()){drawDesigner();say('Your unsaved pattern \u201C'+D.name+'\u201D was kept. Save it, or switch template and discard it.');return}D=null;drawDesigner()}
+var cbr=window.confirmBackupRestore;if(typeof cbr==='function')window.confirmBackupRestore=function(){var r=cbr.apply(this,arguments);try{afterLoad()}catch(e){console.warn('Designer refresh',e)}return r};
+/* crop / intercrop lists and colours in the designer follow the Crop Variety managers at once */
+function refreshLists(){var c=$('mdCrop'),i=$('mdIc');if(!c||!i)return;var cs=crops(),ic=ics();if(cs.indexOf(pt.c)<0)pt.c=cs[0]||'';if(pt.i&&ic.indexOf(pt.i)<0)pt.i='';c.innerHTML=opts(cs,pt.c);i.innerHTML=opts(ic,pt.i,'none');var g=$('mdGrid');if(g&&D)g.outerHTML=gridHtml()}
+var listSig='';function sigNow(){try{return JSON.stringify([crops(),(farmState.intercropVarieties||[]).map(function(x){return x.name+x.color}),farmState.cropColors||{}])}catch(e){return''}}
+var ostc=window.saveToCache;if(typeof ostc==='function')window.saveToCache=function(){var r=ostc.apply(this,arguments);try{var s=sigNow();if(s!==listSig){listSig=s;if($('designerCard'))refreshLists()}}catch(e){}return r};
+window.addEventListener('beforeunload',function(e){var rs=false;try{rs=!!iMatrixData.status().resetting}catch(x){}if(!rs&&draftDirty()){e.preventDefault();e.returnValue=''}});
+window.iMatrixDesigner={dirty:draftDirty,refresh:function(){D=null;drawDesigner()},refreshLists:refreshLists,draft:function(){return D?JSON.parse(JSON.stringify(D)):null},max:MAX_TPL};
+window.iMatrixLayout={parse:parseLayout,apply:applyLayout,exportLayout:exportLayout,parseTemplates:parseTemplates,planTemplates:planTemplates,applyTemplates:applyTemplates,exportTemplates:exportTemplates,planLayout:planDefs};
+
 })();
 </script>
 
@@ -5006,14 +5249,14 @@ window.iMatrixFarms={unlocked:unlocked,current:curId,registry:reg};
 (function () {
   'use strict';
   var $ = function (i) { return document.getElementById(i); };
-  var APP_V = '1.5.3+d6d13c5d';
+  var APP_V = '1.5.7+3db2f46d';
 
   /* ---- version badge ---- */
   function badge() {
     var t = document.querySelector('.app-brand-title'), v = $('brandVer');
     if (!t || !v || $('imxVerBadge')) return;
     var s = document.createElement('span');
-    s.id = 'imxVerBadge'; s.className = 'imx-ver'; s.textContent = (v.textContent || '').trim() || 'v1.5.3';
+    s.id = 'imxVerBadge'; s.className = 'imx-ver'; s.textContent = (v.textContent || '').trim() || 'v1.5.7';
     s.title = 'i-Matrix version ' + APP_V;
     t.appendChild(s);
   }
@@ -5347,12 +5590,407 @@ window.iMatrixFarms={unlocked:unlocked,current:curId,registry:reg};
 .intercrop-variety-add input[type=color]{width:50px;min-width:50px;max-width:50px;height:36px;min-height:36px;box-sizing:border-box;padding:3px;justify-self:start}
 
 </style>
+<style id="v154-css">
+/* ===== 1.5.4: one clear "Import" for farm data files and layout templates ===== */
+.imp-card{border-color:#c8e6c9!important}
+.imp-card p{margin:0 0 8px;font-size:13px;line-height:1.5}
+.imp-list{margin:0 0 12px;padding-left:20px;font-size:13px;line-height:1.55}
+.imp-list li{margin:2px 0}
+.imp-card .btn{width:100%}
+.imp-card .v12-msg{margin-top:10px}
+.imp-hidden-input{position:absolute!important;left:-9999px!important;width:1px!important;height:1px!important;opacity:0!important;pointer-events:none!important}
+
+</style>
+<script id="app-v154-js">
+/* i-Matrix 1.5.4: one clear "Import farm or layout file" in Layout Matrix.
+   - A farm data file or backup (iMatrix-Data.json, a JSON backup) loads the WHOLE farm.
+   - A layout template (.imxlayout) keeps going through the existing layout importer.
+   - Anything else gets a plain-language message. */
+(function () {
+  'use strict';
+  var $ = function (i) { return document.getElementById(i); };
+  function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
+  function FS() { try { return farmState; } catch (e) { return {}; } }
+  function nfmt(n) { try { return Number(n).toLocaleString(); } catch (e) { return String(n); } }
+
+  function say(text, kind, still) {
+    var m = $('impMsg'); if (!m) return;
+    m.hidden = !text; m.className = 'v12-msg' + (kind ? ' ' + kind : ''); m.textContent = text || '';
+    if (text && !still) { try { m.scrollIntoView({ block: 'nearest', behavior: 'smooth' }); } catch (e) {} }
+  }
+  function classify(text) {
+    var j; try { j = JSON.parse(text); } catch (e) { return { kind: 'notjson' }; }
+    if (!j || typeof j !== 'object' || Array.isArray(j)) return { kind: 'unknown' };
+    if (j.imxTemplates !== undefined) return { kind: 'templates', j: j };
+    if (j.imxLayout !== undefined) return { kind: 'layout', j: j };
+    if (j.nodes && typeof j.nodes === 'object' && !Array.isArray(j.nodes) && Array.isArray(j.wings)) return { kind: 'data', j: j };
+    return { kind: 'unknown', j: j };
+  }
+  function looksEmpty() {
+    var f = FS(), fm = f.farm || {};
+    return !fm.name && !(f.ledger || []).length && !(f.harvestLog || []).length && !((f.irrigation || {}).log || []).length &&
+      !(fm.map && fm.map.image) && !(f.wings || []).some(function (w) { return w.geo; });
+  }
+  function savedBy(p) {
+    var h = p._imatrixFile; if (!h || !h.savedAt) return '';
+    var d = new Date(h.savedAt); if (isNaN(d)) return '';
+    var t; try { t = d.toLocaleDateString(undefined, { day: 'numeric', month: 'short', year: 'numeric' }); } catch (e) { t = h.savedAt; }
+    return ' Saved ' + t + (h.savedBy ? ' by ' + h.savedBy : '') + '.';
+  }
+
+  function importData(file, p) {
+    var hdr = p._imatrixFile || null;
+    var cur = Number(FS().schemaVersion) || 0, fv = Number(p.schemaVersion) || 0;
+    if ((cur && fv > cur) || (hdr && Number(hdr.format) > 1)) {
+      return say('This file was saved by a newer version of i-Matrix. Update the app (reload it, or reopen the installed app), then try again. Nothing was changed.', 'err');
+    }
+    var copy = JSON.parse(JSON.stringify(p)); delete copy._imatrixFile;
+    var errs; try { errs = validateState(JSON.parse(JSON.stringify(copy))); } catch (e) { errs = ['The file could not be checked: ' + (e && e.message)]; }
+    if (errs.length) return say('This farm file cannot be used, so nothing was changed: ' + errs.slice(0, 3).join(' '), 'err');
+    var fm = p.farm || {}, nm = (fm.name && String(fm.name).trim()) || '', name = nm || 'this farm', label = nm ? '\u201C' + nm + '\u201D' : 'the farm';
+    var nodes = Object.keys(p.nodes || {}).length, wings = (p.wings || []).length;
+    var hv = (p.harvestLog || []).length, lg = (p.ledger || []).length, ir = ((p.irrigation || {}).log || []).length;
+    var photo = !!(fm.map && fm.map.image), empty = looksEmpty();
+    var msg = 'Load ' + (nm ? 'the farm ' : '') + label + ' from \u201C' + file.name + '\u201D? It contains ' + nfmt(wings) + ' wings, ' + nfmt(nodes) + ' plant positions, ' +
+      nfmt(hv) + ' harvest, ' + nfmt(lg) + ' ledger and ' + nfmt(ir) + ' irrigation entries' + (photo ? ' and a farm map photo' : '') + '.' + savedBy(p) + (p.farm && Array.isArray(p.farm.templates) && p.farm.templates.length > 50 ? ' The file has ' + p.farm.templates.length + ' block patterns; only the first 50 are kept.' : '') + ' ' +
+      (empty ? 'This farm is still empty, so nothing will be lost.' : 'This REPLACES the farm on this device (wings, crops, records, settings and photo).') +
+      ' A restore point of the current farm is saved first (Data File \u2192 Restore points), so you can undo it. Continue?';
+    askConfirm(msg, function () {
+      say('Loading ' + nfmt(nodes) + ' plant positions\u2026');
+      var snap; try { snap = iMatrixData.takeSnapshot('Before importing ' + file.name, false); } catch (e) { snap = null; }
+      Promise.resolve(snap).then(function () {
+        try {
+          queueBackupRestore(JSON.parse(JSON.stringify(copy)));
+          if (typeof pendingBackupRestore === 'undefined' || !pendingBackupRestore) throw new Error('the file was not accepted');
+          confirmBackupRestore();
+          try { pushAuditLog('Import', 'Farm Imported', (nm ? '\u201C' + nm + '\u201D' : 'Farm') + ' loaded from ' + file.name + ' (' + wings + ' wings, ' + nodes + ' positions).'); } catch (e) {}
+          saveToCache();
+          say('Loaded ' + label + ': ' + nfmt(wings) + ' wings and ' + nfmt(nodes) + ' plant positions. A restore point of the previous farm was saved. To keep it safe, open Data File and save it to your data file.', '');
+        } catch (e) {
+          say('The farm could not be loaded: ' + (e && e.message ? e.message : e) + '. Nothing was changed.', 'err');
+        }
+      });
+    });
+    if (empty) setTimeout(function () { var b = document.querySelector('#appConfirm .btn-danger'); if (b) { try { b.focus(); } catch (e) {} } }, 80);   /* nothing to lose: put the keyboard on "Confirm" */
+  }
+
+  function importTemplates(file, text) {
+    var L = window.iMatrixLayout, fromD = !!window.__imxFromDesigner; window.__imxFromDesigner = false;
+    var out = function (t, k) { say(t, k, fromD); var dm = $('mdMsg'); if (dm && fromD) dm.textContent = t; };
+    var p = L.parseTemplates(text);
+    if (p.errors.length) return out(p.errors.join(' '), 'err');
+    var pl = L.planTemplates(p.tpl);
+    if (!pl.add) return out('Nothing to import: all ' + pl.n + ' block pattern' + (pl.n === 1 ? '' : 's') + ' in \u201C' + file.name + '\u201D ' + (pl.n === 1 ? 'is' : 'are') + ' already in this farm' + (pl.over ? ', or the farm is at its limit of ' + window.iMatrixDesigner.max + ' templates' : '') + '.', '');
+    var nm = function (a, m) { return a.slice(0, m || 6).join(', ') + (a.length > (m || 6) ? ' and ' + (a.length - (m || 6)) + ' more' : ''); };
+    var msg = 'Add ' + pl.add + ' block pattern' + (pl.add === 1 ? '' : 's') + ' (' + nm(pl.names) + ') from \u201C' + file.name + '\u201D to this farm?' +
+      (pl.same ? ' ' + pl.same + ' already here ' + (pl.same === 1 ? 'is' : 'are') + ' skipped.' : '') +
+      (pl.copies || pl.renamed ? ' ' + (pl.copies + pl.renamed) + ' with a name or ID already in use will be added as a separate copy with a new name.' : '') +
+      (pl.over ? ' ' + pl.over + ' will be left out because a farm can hold ' + window.iMatrixDesigner.max + ' templates.' : '') +
+      (pl.addC.length || pl.addI.length ? ' ' + (pl.addC.length ? pl.addC.length + ' crop' + (pl.addC.length === 1 ? '' : 's') : '') + (pl.addC.length && pl.addI.length ? ' and ' : '') + (pl.addI.length ? pl.addI.length + ' intercrop' + (pl.addI.length === 1 ? '' : 's') : '') + ' the patterns use will be added from the file (' + nm(pl.addC.concat(pl.addI), 5) + '); crops you already have keep your own prices and weights.' : '') +
+      ((pl.missC.length || pl.missI.length) ? ' These crops are used by the patterns but are not in this farm or the file: ' + nm(pl.missC.concat(pl.missI), 8) + '. Their cells will use a default crop; add them first under Crop & Intercrop Varieties if you want them.' : '') +
+      ' Your existing templates, wings and records are not changed. A restore point is saved first.';
+    askConfirm(msg, function () {
+      var x; try { x = L.applyTemplates(p.tpl); } catch (e) { x = { ok: false, error: e && e.message }; }
+      if (!x.ok) return out('The block patterns could not be added, so nothing was changed (' + x.error + ').', 'err');
+      var mg = x.merge || { addedC: [], addedI: [], keptC: 0, keptI: 0, skipped: [] };
+      out('Added ' + x.added.length + ' block pattern' + (x.added.length === 1 ? '' : 's') + ' (' + nm(x.added) + ').' +
+        (x.same ? ' ' + x.same + ' already existed and ' + (x.same === 1 ? 'was' : 'were') + ' skipped.' : '') +
+        (x.over ? ' ' + x.over + ' left out because the farm is at its limit of ' + window.iMatrixDesigner.max + ' templates.' : '') +
+        (mg.addedC.length || mg.addedI.length ? ' Added ' + (mg.addedC.length ? mg.addedC.length + ' crop' + (mg.addedC.length === 1 ? '' : 's') : '') + (mg.addedC.length && mg.addedI.length ? ' and ' : '') + (mg.addedI.length ? mg.addedI.length + ' intercrop' + (mg.addedI.length === 1 ? '' : 's') : '') + ' from the file.' : '') +
+        ' They are in the Matrix Designer list now.', '');
+    });
+  }
+  function wire() {
+    var fp = $('fpImpFile'), panel = $('panel-layout'), card = $('farmProfileCard');
+    if (!fp || !panel || !card || $('impCard')) return false;
+    /* 1. the visible card, first thing in Layout Matrix */
+    var c = document.createElement('div'); c.className = 'section-card imp-card'; c.id = 'impCard';
+    c.innerHTML = '<div class="section-title">Import a farm or layout file</div>' +
+      '<p>Pick a file you saved earlier. The app recognises which kind it is:</p>' +
+      '<ul class="imp-list"><li><b>Farm data file or backup</b> (for example <i>iMatrix-Data.json</i>): loads the <b>whole farm</b>: wings, map, crops and records.</li>' +
+      '<li><b>Layout template</b> (<i>.imxlayout</i>, from \u201CExport layout\u2026\u201D): loads the wings, block patterns, map positions and the crops those patterns use.</li>' +
+      '<li><b>Block-patterns file</b> (<i>.imxtemplates</i>, from \u201CExport templates\u2026\u201D in the Matrix Designer): adds the patterns to this farm and changes nothing else.</li></ul>' +
+      '<button type="button" class="btn" id="impBtn">Import file\u2026</button><div id="impMsg" class="v12-msg" role="status" aria-live="polite" hidden></div>';
+    panel.insertBefore(c, panel.firstChild);
+    /* 2. the old bare "Choose File" control stays (hidden) as the one chooser, and is relabelled */
+    fp.classList.add('imp-hidden-input'); fp.setAttribute('tabindex', '-1'); fp.setAttribute('aria-hidden', 'true');
+    var box = fp.parentNode, b = box.querySelector('b'), dsc = b && b.nextElementSibling;
+    if (b) b.textContent = 'Export layout';
+    if (dsc) dsc.textContent = 'Export your wings, block patterns and map positions as a layout template to reuse or share. To load one, use \u201CImport file\u2026\u201D at the top of this panel.';
+    $('impBtn').addEventListener('click', function () { window.__imxFromDesigner = false; say(''); fp.click(); });
+    /* 3. one chooser for everything: farm data files are recognised here, layout templates go to the existing importer */
+    var orig = fp.onchange;
+    fp.onchange = function () {
+      var f = this.files && this.files[0], inp = this; if (!f) return;
+      say('');
+      var rd = (f.text ? f.text() : new Promise(function (res, rej) { var r = new FileReader(); r.onload = function () { res(r.result); }; r.onerror = rej; r.readAsText(f); }));
+      rd.then(function (text) {
+        var k = classify(text);
+        if (k.kind === 'data') { inp.value = ''; importData(f, k.j); }
+        else if (k.kind === 'templates') { inp.value = ''; importTemplates(f, text); }
+        else if (typeof orig === 'function') orig.call(inp);
+      }, function () { inp.value = ''; say('The file could not be read.', 'err'); });
+    };
+    /* 4. results of the layout importer are shown next to the button too */
+    var msg = $('fpMsg');
+    if (msg && window.MutationObserver) new MutationObserver(function () { var t = (msg.textContent || '').trim(); var m = $('impMsg'); if (!m) return; if (t) { m.hidden = false; m.className = 'v12-msg' + (/not|could not|failed|invalid|cannot/i.test(t) ? ' err' : ''); m.textContent = t; try { m.scrollIntoView({ block: 'nearest', behavior: 'smooth' }); } catch (e) {} } }).observe(msg, { childList: true, characterData: true, subtree: true });
+    return true;
+  }
+  var tries = 0;
+  (function wait() { if (wire()) return; if (++tries < 80) setTimeout(wait, 150); })();
+  window.iMatrixImport = { classify: classify, wired: function () { return !!$('impCard'); } };
+})();
+
+</script>
+<style id="v155-css">
+/* ===== 1.5.5: Matrix Designer ===== */
+.md-count{font-size:12px;color:var(--text-muted,#6a776f);margin:2px 0 4px}
+.md-actions{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:6px 0}
+.md-dirty{font-size:12.5px;font-weight:650;color:#bf360c}
+
+</style>
+<style id="v156-css">
+/* ===== 1.5.6: fits every phone screen (notch, home bar, landscape), tables that stay on screen, wing rotation ===== */
+
+/* ---- the four screen edges a phone can cover (notch / status bar, home bar, rounded sides in landscape) ---- */
+:root{--sat:env(safe-area-inset-top,0px);--sar:env(safe-area-inset-right,0px);--sab:env(safe-area-inset-bottom,0px);--sal:env(safe-area-inset-left,0px)}
+
+/* ---- screen height: use the VISIBLE height on iPhone (100vh includes the area behind Safari's toolbar) ---- */
+@media (min-width:821px){body{height:100vh;height:100dvh}}
+@media (max-width:820px){body{min-height:100vh;min-height:100dvh}}
+
+/* ---- THE BIG ONE: on phones the side panel is meant to stop above the bottom menu bar (bottom:var(--bar-h)),
+        but it also had height:100%, which wins over "bottom". Every panel ran 92 px under the menu bar, hiding its
+        last controls (Reset this farm, Add intercrop variety, Save JSON Backup ...). ---- */
+@media (max-width:820px){
+  .app-drawer{height:auto;top:0;bottom:var(--bar-h)}
+  .drawer-inner{height:100%}
+  /* the panel header (title + Close) starts BELOW the notch / status bar */
+  .drawer-head{padding-top:calc(10px + var(--sat));padding-right:max(14px,var(--sar));padding-left:max(16px,var(--sal));padding-bottom:10px}
+  .drawer-body{padding-left:max(12px,var(--sal));padding-right:max(12px,var(--sar));padding-bottom:28px;overscroll-behavior:contain;-webkit-overflow-scrolling:touch}
+  .main-content{padding-left:max(12px,var(--sal));padding-right:max(12px,var(--sar))}
+}
+
+/* ---- landscape phones use the side menu: keep it clear of the notch and the home bar ---- */
+@media (min-width:821px){
+  :root{--rail-w:calc(60px + var(--sal));--rail-w-open:calc(208px + var(--sal))}
+  .app-rail{padding-left:calc(8px + var(--sal));padding-bottom:calc(12px + var(--sab))}
+  .main-content{padding-right:max(28px,var(--sar));padding-bottom:calc(36px + var(--sab))}
+  .drawer-body{padding-bottom:calc(28px + var(--sab));padding-right:max(14px,var(--sar))}
+}
+@media (min-width:821px) and (max-height:500px){
+  /* a phone held sideways: the header chips shrink to icons and short words, as they do on a phone held upright */
+  .file-chip{padding:0 10px 0 9px;max-width:40vw}.file-chip .fc-t{display:none}.file-chip .fc-s{display:inline}
+  .pwa-btn .pb-txt{display:none}.pwa-btn{padding:0 9px}
+  .pwa-chip .pc-txt{display:none}.pwa-chip{padding:0 9px}
+  .app-header{min-height:calc(44px + var(--sat));flex-basis:auto;padding-top:calc(4px + var(--sat));padding-bottom:4px}
+  .app-brand-subtitle{display:none}
+  .rail-btn{height:34px}
+  .rail-group{display:none}
+  .app-drawer{--dw:min(400px,62vw)}
+  .app-drawer.wide{--dw:min(580px,70vw)}
+  .drawer-head{padding-top:8px;padding-bottom:8px}
+  .page-head{margin-bottom:8px}
+  .df-dialog{padding:14px 16px}
+}
+
+/* ---- every dialog keeps clear of the notch and the home bar, and never grows taller than the screen ---- */
+.df-overlay,#setupModal,#farmMgrModal,#appConfirm,.modal-backdrop{
+  padding-top:max(12px,var(--sat))!important;padding-right:max(12px,var(--sar))!important;
+  padding-bottom:max(12px,var(--sab))!important;padding-left:max(12px,var(--sal))!important;box-sizing:border-box}
+.df-dialog{max-height:min(92vh,100%)}
+/* on a phone or a short window: the title and the buttons stay fixed and only the middle of a tall dialog scrolls
+   (a normal computer screen keeps the dialog exactly as it was) */
+@media (max-width:820px),(max-height:760px){
+  .df-dialog{overflow:hidden;display:flex;flex-direction:column}
+  .df-dialog h3,.df-dlg-btns{flex:0 0 auto}
+  .df-dlg-body{flex:1 1 auto;min-height:0;overflow:auto;-webkit-overflow-scrolling:touch;overscroll-behavior:contain}
+}
+.modal-panel{max-height:min(92vh,100%)!important}
+#appConfirm>div{max-height:100%;display:flex;flex-direction:column;overflow:hidden}
+@media (max-width:520px){#appConfirm>div{box-sizing:border-box}}   /* only on a narrow phone: a computer keeps its original box size */
+#appConfirmMessage{overflow:auto;min-height:0;overflow-wrap:anywhere;-webkit-overflow-scrolling:touch}
+#appConfirm .flex-group{flex:0 0 auto}
+/* Setup & Guide and Farms: title + Close stay on screen, only the middle scrolls */
+#setupModal>[role=dialog],#farmMgrModal>[role=dialog]{max-height:min(92vh,100%)!important;overflow:hidden!important;display:flex;flex-direction:column;padding:0!important}
+#sdBody{display:flex;flex-direction:column;flex:1 1 auto;min-height:0}
+#sdBody .sd-top{flex:0 0 auto;padding:14px 16px 6px;border-bottom:1px solid #eef2ef;background:#fff}
+#sdBody .sd-scroll{flex:1 1 auto;min-height:0;overflow:auto;padding:6px 16px 18px;overscroll-behavior:contain;-webkit-overflow-scrolling:touch}
+#fmBody{flex:1 1 auto;min-height:0;overflow:auto;padding:16px;overscroll-behavior:contain;-webkit-overflow-scrolling:touch}
+#fmBody>div:first-child{position:sticky;top:-16px;z-index:2;background:#fff;margin:-16px -16px 8px;padding:16px 16px 8px}
+
+/* ---- messages and toasts clear the notch / home bar ---- */
+#appNotice button{min-height:36px;min-width:72px;padding:0 14px;font-size:13px}
+#appNotice{top:calc(12px + var(--sat))!important;max-width:calc(100% - 24px - var(--sal) - var(--sar))!important;box-sizing:border-box}
+.pwa-toast,.df-toast{bottom:calc(20px + var(--sab));max-width:min(560px,calc(100vw - 24px - var(--sal) - var(--sar)))}
+@media (max-width:820px){.pwa-toast,.df-toast{bottom:calc(var(--bar-h,58px) + 12px);left:max(12px,var(--sal));right:max(12px,var(--sar));max-width:none}}
+
+/* ---- phones: text fields at 16px so iPhone does not zoom the page in when you tap one ---- */
+@media (pointer:coarse) and (max-width:820px){
+  input:not([type=checkbox]):not([type=radio]):not([type=color]):not([type=range]):not([type=file]),select,textarea{font-size:16px!important}
+}
+
+/* ---- fingers: small buttons get a proper tap size ---- */
+@media (pointer:coarse){
+  .drawer-close{width:40px;height:40px}
+  .modal-close-x{min-width:40px;min-height:40px}
+  .checklist-item .modal-close-x{min-width:40px;min-height:40px;display:inline-flex;align-items:center;justify-content:center}
+  .iv-log .x{min-width:40px;min-height:40px;display:inline-flex;align-items:center;justify-content:center}
+  .layout-matrix-manager .layout-action,.crop-variety-settings .crop-variety-action,.crop-variety-icon-button,.intercrop-action{width:40px!important;min-width:40px!important;height:40px!important;min-height:40px!important}
+  .ivd-p{height:34px}
+  .ivt-b{height:34px}
+  .rail-btn{min-height:44px}
+  .mode-seg button{height:34px}
+  .btn{min-height:40px}
+  input[type=file]{font-size:13px;max-width:100%}
+  input[type=file]::file-selector-button{min-height:36px;padding:0 14px;margin-right:10px;border-radius:8px;border:1px solid #cfd8d2;background:#eef3ef;font:600 13px inherit;color:#2f3f35}
+  .df-snaps li .btn{height:36px;min-height:36px}
+  .rs-chk input,.df-check input,.iv-check input{width:20px;height:20px}
+  summary{min-height:36px;display:flex;align-items:center}
+}
+
+/* ---- tables on phones: no sideways scrolling, each row becomes a small card; the column headings become "sort by" chips
+        (also on a phone held sideways, which is wider than 820 px but only ~390 px tall) ---- */
+@media (max-width:820px),(pointer:coarse) and (max-height:500px){
+  table.rt{display:block;width:100%;min-width:0!important;table-layout:auto}
+  table.rt thead{display:flex!important;flex-wrap:wrap;align-items:center;gap:6px;padding:8px 10px;background:#f6f9f7;border-bottom:1px solid #edf1ee;position:static!important}
+  table.rt thead:not(:has(th[data-sortable])){display:none!important}
+  table.rt thead::before{content:"Sort by";font-size:11px;font-weight:600;color:var(--text-muted,#6a776f);margin-right:2px}
+  table.rt thead tr{display:contents}
+  table.rt th{display:none!important}
+  table.rt th[data-sortable]{display:inline-flex!important;align-items:center;min-height:32px;padding:0 12px!important;border-radius:999px;background:#fff;border:1px solid #dfe8e2!important;font-size:11.5px;text-transform:none;letter-spacing:0;white-space:nowrap;position:static!important}
+  table.rt th[aria-sort="ascending"],table.rt th[aria-sort="descending"]{background:#e8f5e9;border-color:#a5d6a7!important;color:#1b5e20}
+  table.rt tbody{display:block}
+  table.rt tbody tr{display:grid!important;grid-template-columns:repeat(6,minmax(0,1fr));gap:6px 10px;padding:10px 12px!important;border-bottom:1px solid #edf1ee}
+  table.rt tbody tr>td{grid-column:span 2}
+  /* a heading row that sits inside the table body (the crop table) is shown as the same "sort by" chips */
+  table.rt tbody tr:has(>th){display:flex!important;flex-wrap:wrap;align-items:center;gap:6px;background:#f6f9f7;padding:8px 10px!important}
+  table.rt tbody tr:has(>th)::before{content:"Sort by";font-size:11px;font-weight:600;color:var(--text-muted,#6a776f);margin-right:2px}
+  table.rt tbody tr:last-child{border-bottom:0}
+  table.rt td{display:block!important;padding:0!important;border:0!important;min-width:0;max-width:100%;overflow-wrap:anywhere;word-break:normal;text-align:left!important;font-size:13px;white-space:normal!important;background:none!important}
+  table.rt td::before{content:attr(data-label);display:block;font-size:9.5px;font-weight:600;letter-spacing:.03em;text-transform:uppercase;color:var(--text-muted,#6a776f);margin-bottom:1px;overflow-wrap:normal;word-break:normal;hyphens:none}
+  table.rt td:not([data-label])::before,table.rt td[data-label=""]::before{display:none}
+  table.rt tbody tr>td:first-child{grid-column:1/-1;font-weight:650;font-size:13.5px}
+  table.rt td:first-child::before{display:none}
+  table.rt tbody tr>td[data-label="Actions"],table.rt tbody tr>td:last-child:has(>button){grid-column:1/-1;display:flex!important;gap:8px;align-items:center;flex-wrap:wrap}
+  table.rt td[data-label="Actions"]::before,table.rt td:last-child:has(>button)::before{display:none}
+  table.rt tbody tr>td[data-label="Details"],table.rt tbody tr>td[data-label*="Description"],table.rt tbody tr>td[data-label*="intercrop"],table.rt tbody tr>td[data-label*="Summary"],table.rt tbody tr>td[data-label*="Snapshot"],table.rt tbody tr>td[colspan]{grid-column:1/-1}
+  table.rt td:empty{display:none!important}
+  table.rt td input:not([type=color]):not([type=checkbox]):not([type=radio]),table.rt td select{width:100%;box-sizing:border-box;min-width:0}
+  table.rt tbody tr:hover td{background:none!important}
+  table.iv-log tbody tr{position:relative}
+  table.iv-log tbody tr>td:last-child{position:absolute!important;top:4px;right:4px;display:block!important;grid-column:auto!important}
+  table.iv-log tbody tr>td:first-child{padding-right:46px!important}
+  /* the intercrop form: name and category get the full width so nothing is cut off */
+  .intercrop-variety-add>input:first-child,.intercrop-variety-add>select{grid-column:1/-1}
+  /* the list boxes around the tables are taller on a phone and never scroll sideways */
+  .table-wrapper{overflow-x:hidden!important}
+  #cropVarietyList,#intercropVarietyList{max-height:min(60dvh,560px)!important}
+  .audit-grid .table-wrapper,.crop-variety-settings .table-wrapper,.layout-table-wrap{max-height:min(55dvh,520px)!important}
+  .asset-count-table{min-width:0!important}
+}
+
+/* ---- Farm Map: rotate the selected wing ---- */
+#farmMapView .fm-rot{display:flex;flex-wrap:wrap;gap:6px 8px;align-items:center;margin:6px 0;padding:8px 10px;background:#eef5fd;border:1px solid #cfe0f5;border-radius:10px;font-size:13px}
+#farmMapView .fm-rot[style*="none"]{display:none}
+#farmMapView .fm-rot-t{margin-right:2px}
+#farmMapView .fm-rot .btn{width:auto;height:34px;min-height:34px;padding:0 10px;font-size:12.5px;flex:0 0 auto}
+#farmMapView .fm-rot-n{display:inline-flex;align-items:center;gap:4px;font-weight:600;white-space:nowrap}
+#farmMapView .fm-rot-in{width:78px;height:34px;min-height:34px;text-align:center}
+#farmMapView .fm-rot-sl{flex:1 1 100%;width:100%;height:24px;margin:2px 0 0;accent-color:#1565c0;touch-action:pan-x}
+@media (pointer:coarse){#farmMapView .fm-rot-sl{height:40px}}   /* a finger needs a tall grab area, not the 16 px default track */
+#farmMapView .fm-rot-h{flex:1 1 100%;font-size:11.5px;color:#516173;line-height:1.4}
+#farmMapView .fmr{cursor:grab}
+@media (pointer:coarse){#farmMapView .fm-rot .btn{height:40px;min-height:40px;padding:0 12px}#farmMapView .fm-rot-in{height:40px;min-height:40px}}
+@media (max-width:820px){
+  #farmMapView .fm-bar{gap:8px}
+  #farmMapView .fm-bar>label{flex:1 1 140px}
+  #farmMapView .fm-bar select{width:100%;max-width:100%}
+  #farmMapView .fm-ori{display:flex;flex-wrap:wrap;gap:6px 12px;width:100%}
+}
+
+/* ---- the two activity logs share a row only when there is room for a 4-column table in each ---- */
+@media (max-width:1000px){.audit-grid{grid-template-columns:minmax(0,1fr)!important}}
+
+/* ---- node inspector: its fixed header and footer must leave room for the form, especially on a phone held sideways ---- */
+@media (pointer:coarse){.modal-footer>div:last-child{display:none}}
+@media (min-width:821px) and (max-height:500px){
+  .modal-header{padding:8px 16px 6px}
+  .modal-footer{padding:6px 16px 8px}
+  .modal-body{padding:8px 16px}
+  .inspector-section-label{margin:12px 0 6px}
+  .modal-panel .form-group{margin-bottom:8px}
+}
+
+/* ---- the intercrop name box had no "type", so it missed the normal field styling (it only looked right when it was stretched beside the dropdown) ---- */
+.intercrop-variety-add input:not([type]){height:36px;min-height:36px;box-sizing:border-box;border:1px solid var(--stroke-subtle,#dbe3de);border-radius:9px;padding:0 11px;background:#fff;color:var(--ink,#17231c);font-family:inherit;font-size:var(--font-base,13px)}
+
+</style>
+<style id="v157-css">
+/* ===== 1.5.7: multi-select wing dropdown (Log irrigation) ===== */
+.ms{position:relative}
+.ms-btn{all:unset;box-sizing:border-box;width:100%;min-height:36px;display:flex;align-items:center;justify-content:space-between;gap:8px;padding:0 11px;border:1px solid var(--stroke-subtle,#dbe3de);border-radius:9px;background:#fff;color:var(--ink,#17231c);font-family:inherit;font-size:var(--font-base,13px);cursor:pointer}
+.ms-btn:hover{border-color:#c3cfc7}
+.ms-btn[disabled]{opacity:.55;cursor:not-allowed}
+.ms-btn.empty .ms-txt{color:#7d8c83}
+.ms-btn[aria-invalid="true"]{border-color:#d32f2f}
+.ms-txt{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.ms-btn::after{content:"";flex:0 0 auto;width:7px;height:7px;border-right:2px solid #6a776f;border-bottom:2px solid #6a776f;transform:rotate(45deg) translateY(-2px);transition:transform .15s}
+.ms-btn[aria-expanded="true"]::after{transform:rotate(-135deg) translateY(-2px)}
+.ms-pop{position:absolute;left:0;right:0;top:calc(100% + 4px);z-index:40;background:#fff;border:1px solid var(--stroke-subtle,#dbe3de);border-radius:11px;box-shadow:0 10px 28px rgba(16,40,24,.18);padding:4px;box-sizing:border-box}
+.ms-pop[hidden]{display:none}
+.ms-list{max-height:220px;overflow:auto;overscroll-behavior:contain}
+.v12-field .ms-opt{display:flex;align-items:center;gap:10px;margin:0;padding:7px 10px;min-height:36px;box-sizing:border-box;border-radius:8px;font-size:13px;font-weight:500;color:var(--ink,#17231c);cursor:pointer}
+.v12-field .ms-opt[hidden]{display:none}
+.v12-field .ms-opt:hover{background:#f1f8f2}
+.v12-field .ms-opt small{color:var(--text-muted,#6a776f);font-weight:500}
+.v12-field .ms-all{border-bottom:1px solid #edf1ee;border-radius:8px 8px 0 0;margin-bottom:2px;font-weight:650}
+.ms-opt input{width:18px;height:18px;margin:0;flex:0 0 18px}
+.ms-foot{display:flex;justify-content:flex-end;gap:8px;padding:6px 6px 4px;border-top:1px solid #edf1ee;margin-top:2px}
+.ms-foot .btn{width:auto;height:30px;min-height:30px;padding:0 14px;font-size:12px}
+.ms-hint{margin-top:5px}
+.ms-hint:empty{display:none}
+@media (pointer:coarse){.v12-field .ms-opt{min-height:44px}.ms-btn{min-height:40px}.ms-foot .btn{height:40px;min-height:40px}.ms-opt input{width:22px;height:22px;flex-basis:22px}}
+</style>
+<script id="app-v156-js">
+/* i-Matrix 1.5.6: phone table cards need to know what each cell is, so every cell gets its column name.
+   Tables with 4 or more columns become cards on a phone (see the CSS); on a computer nothing changes. */
+(function () {
+  'use strict';
+  var queued = 0;
+  function headCells(t) {
+    var hr = t.tHead && t.tHead.rows[0];
+    if (hr) return [].slice.call(hr.cells);
+    var f = t.rows[0];
+    return f && f.querySelector('th') ? [].slice.call(f.cells) : [];
+  }
+  function label() {
+    queued = 0;
+    [].forEach.call(document.querySelectorAll('table'), function (t) {
+      var th = headCells(t); if (th.length < 4) return;
+      if (!t.classList.contains('rt')) t.classList.add('rt');
+      var names = th.map(function (c) { return (c.textContent || '').replace(/\s+/g, ' ').trim(); });
+      [].forEach.call(t.tBodies, function (b) {
+        [].forEach.call(b.rows, function (r) {
+          if (r.cells.length !== names.length) return;
+          [].forEach.call(r.cells, function (td, i) { if (td.getAttribute('data-label') !== names[i]) td.setAttribute('data-label', names[i]); });
+        });
+      });
+    });
+  }
+  function schedule() { if (!queued) queued = requestAnimationFrame(label); }
+  if (window.MutationObserver) new MutationObserver(schedule).observe(document.body, { childList: true, subtree: true });
+  if (document.readyState === 'complete') schedule(); else window.addEventListener('load', schedule, { once: true });
+  window.iMatrixFit = { label: label };
+})();
+
+</script>
 <script id="app-pwa-js">
 /* i-Matrix PWA layer: service worker registration, install prompt, update flow, offline + storage status */
 (function(){
   'use strict';
   var $=function(id){return document.getElementById(id);};
-  var SW_URL='./sw.js', APP_VERSION='1.5.3+d6d13c5d';
+  var SW_URL='./sw.js', APP_VERSION='1.5.7+3db2f46d';
   var secure=(location.protocol==='https:')||/^(localhost|127\.0\.0\.1|\[::1\])$/.test(location.hostname);
   var standalone=function(){return (window.matchMedia&&matchMedia('(display-mode: standalone)').matches)||window.navigator.standalone===true;};
   var ua=navigator.userAgent||'';

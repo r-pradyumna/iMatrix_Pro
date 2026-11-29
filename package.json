@@ -1,0 +1,33 @@
+{
+  "name": "imatrix_local",
+  "version": "1.5.7",
+  "description": "iMatrix_Local",
+  "main": "farm-config.js",
+  "directories": {
+    "doc": "docs"
+  },
+  "scripts": {
+    "test": "jest",
+    "test:e2e": "node e2e/multi-farm.e2e.js",
+    "test:e2e:spnf": "node e2e/spnf-templates.e2e.js",
+    "build:templates": "node tools/make-spnf-templates.js",
+    "test:e2e:starter": "node e2e/starter-layout.e2e.js",
+    "test:e2e:all": "node e2e/multi-farm.e2e.js && node e2e/spnf-templates.e2e.js && node e2e/starter-layout.e2e.js"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/r-pradyumna/iMatrix_Local.git"
+  },
+  "keywords": [],
+  "author": "",
+  "license": "ISC",
+  "type": "commonjs",
+  "bugs": {
+    "url": "https://github.com/r-pradyumna/iMatrix_Local/issues"
+  },
+  "homepage": "https://github.com/r-pradyumna/iMatrix_Local#readme",
+  "devDependencies": {
+    "jest": "^30.5.2",
+    "playwright": "^1.63.0"
+  }
+}

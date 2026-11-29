@@ -1,106 +1,20 @@
 {
-  "id": "./",
-  "name": "i-Matrix \u2013 Farm Asset, Crop & Harvest Management",
+  "name": "i-Matrix | Farm Asset, Crop & Harvest Management",
   "short_name": "i-Matrix",
-  "description": "Interactive farm asset grid, crop health, harvest log, ledger, irrigation, 10-day weather and one shared data file. Works online and offline.",
-  "start_url": "./?source=pwa",
+  "description": "i-Matrix: interactive farm asset, crop and harvest management.",
+  "id": "./",
+  "start_url": "./",
   "scope": "./",
   "display": "standalone",
-  "display_override": [
-    "window-controls-overlay",
-    "standalone",
-    "minimal-ui"
-  ],
   "orientation": "any",
-  "background_color": "#f3f6f4",
+  "background_color": "#12271b",
   "theme_color": "#12271b",
-  "lang": "en-IN",
-  "dir": "ltr",
-  "categories": [
-    "productivity",
-    "business",
-    "utilities"
-  ],
+  "categories": ["productivity", "business"],
   "icons": [
-    {
-      "src": "icons/icon-192.png",
-      "sizes": "192x192",
-      "type": "image/png",
-      "purpose": "any"
-    },
-    {
-      "src": "icons/icon-512.png",
-      "sizes": "512x512",
-      "type": "image/png",
-      "purpose": "any"
-    },
-    {
-      "src": "icons/icon-maskable-192.png",
-      "sizes": "192x192",
-      "type": "image/png",
-      "purpose": "maskable"
-    },
-    {
-      "src": "icons/icon-maskable-512.png",
-      "sizes": "512x512",
-      "type": "image/png",
-      "purpose": "maskable"
-    },
-    {
-      "src": "icons/icon.svg",
-      "sizes": "any",
-      "type": "image/svg+xml",
-      "purpose": "any"
-    }
-  ],
-  "shortcuts": [
-    {
-      "name": "Irrigation",
-      "short_name": "Irrigation",
-      "url": "./?panel=irrigation&source=shortcut",
-      "icons": [
-        {
-          "src": "icons/icon-192.png",
-          "sizes": "192x192",
-          "type": "image/png"
-        }
-      ]
-    },
-    {
-      "name": "Harvest Log",
-      "short_name": "Harvest",
-      "url": "./?panel=harvest&source=shortcut",
-      "icons": [
-        {
-          "src": "icons/icon-192.png",
-          "sizes": "192x192",
-          "type": "image/png"
-        }
-      ]
-    },
-    {
-      "name": "Caretaker Checklist",
-      "short_name": "Checklist",
-      "url": "./?panel=check&source=shortcut",
-      "icons": [
-        {
-          "src": "icons/icon-192.png",
-          "sizes": "192x192",
-          "type": "image/png"
-        }
-      ]
-    },
-    {
-      "name": "Data File & Backup",
-      "short_name": "Data file",
-      "url": "./?panel=backup&source=shortcut",
-      "icons": [
-        {
-          "src": "icons/icon-192.png",
-          "sizes": "192x192",
-          "type": "image/png"
-        }
-      ]
-    }
+    { "src": "icons/icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "icons/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
+    { "src": "icons/icon-maskable-192.png", "sizes": "192x192", "type": "image/png", "purpose": "maskable" },
+    { "src": "icons/icon-maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" },
+    { "src": "icons/icon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any" }
   ]
 }
